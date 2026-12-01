@@ -19,21 +19,32 @@ if (!$system->save()) {
 	fail('Cannot save the FreshRSS system configuration');
 }
 
-// null means the admin group could not be read: keep the current flags
-if ($settings['admins'] !== null) {
-	$admins = array_map('strtolower', $settings['admins']);
-	foreach (FreshRSS_user_Controller::listUsers() as $user) {
-		FreshRSS_Context::initUser($user);
-		if (!FreshRSS_Context::hasUserConf()) {
+// null means the group could not be read: keep the current flags
+$flags = [
+	'is_admin' => $settings['admins'],
+	'enabled' => $settings['allowed'],
+];
+$flags = array_map(fn($names) => $names === null ? null : array_map('strtolower', $names), $flags);
+foreach (FreshRSS_user_Controller::listUsers() as $user) {
+	FreshRSS_Context::initUser($user);
+	if (!FreshRSS_Context::hasUserConf()) {
+		continue;
+	}
+	$conf = FreshRSS_Context::userConf();
+	$changed = false;
+	foreach ($flags as $key => $names) {
+		if ($names === null) {
 			continue;
 		}
-		$conf = FreshRSS_Context::userConf();
-		$is_admin = in_array(strtolower($user), $admins, true);
-		if ($conf->is_admin !== $is_admin) {
-			$conf->is_admin = $is_admin;
-			$conf->save();
-			fwrite(STDERR, "FreshRSS user {$user}: is_admin=" . ($is_admin ? 'true' : 'false') . "\n");
+		$value = in_array(strtolower($user), $names, true);
+		if ($conf->$key !== $value) {
+			$conf->_attribute($key, $value);
+			$changed = true;
+			fwrite(STDERR, "FreshRSS user {$user}: {$key}=" . ($value ? 'true' : 'false') . "\n");
 		}
+	}
+	if ($changed) {
+		$conf->save();
 	}
 }
 done();
