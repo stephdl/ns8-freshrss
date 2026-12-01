@@ -22,7 +22,7 @@
       "description": "A FreshRSS major can change the login or the database: review it by hand",
       "matchDepNames": [
         "freshrss/freshrss",
-        "dexidp/dex"
+        "ghcr.io/dexidp/dex"
       ],
       "matchUpdateTypes": [
         "major"
