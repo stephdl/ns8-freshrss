@@ -14,5 +14,5 @@ if [[ -z "${TRAEFIK_HOST}" ]]; then
 fi
 
 runagent freshrss-apply-config --no-app
-systemctl --user try-restart freshrss.service mariadb-app.service dex-app.service freshrss-app.service
+systemctl --user -T try-restart freshrss.service mariadb-app.service dex-app.service freshrss-app.service
 runagent freshrss-apply-config

@@ -350,9 +350,9 @@ def main():
 
     # try-restart: the services may be stopped on purpose
     if dex_changed:
-        agent.run_helper("systemctl", "--user", "try-restart", "dex-app.service").check_returncode()
+        agent.run_helper("systemctl", "--user", "-T", "try-restart", "dex-app.service").check_returncode()
     if app_changed:
-        agent.run_helper("systemctl", "--user", "try-restart", "freshrss-app.service").check_returncode()
+        agent.run_helper("systemctl", "--user", "-T", "try-restart", "freshrss-app.service").check_returncode()
 
     if subprocess.run(["systemctl", "--user", "-q", "is-active", "freshrss-app.service"]).returncode != 0:
         print("freshrss-app.service is not running, settings are applied at its next start", file=sys.stderr)
