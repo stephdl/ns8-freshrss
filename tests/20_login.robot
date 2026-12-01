@@ -2,6 +2,11 @@
 Library    SSHLibrary
 Resource    freshrss.resource
 
+*** Keywords ***
+API login is refused
+    ${out} =    Execute Command    ${CURL} -o /dev/null -w '\%{http_code}' --data-urlencode Email=u2 --data-urlencode Passwd=Robot-Api-1 https://${TEST_HOST}/api/greader.php/accounts/ClientLogin
+    Should Not Be Equal    ${out}    200
+
 *** Test Cases ***
 Check if a member of the admin group signs in as admin
     Sign in should give    u1    admin
@@ -42,8 +47,8 @@ Check if the mobile API takes an API password
 
 Check if the mobile API can be turned off
     Configure freshrss    api_enabled=false
-    ${out} =    Execute Command    ${CURL} -o /dev/null -w '\%{http_code}' --data-urlencode Email=u2 --data-urlencode Passwd=Robot-Api-1 https://${TEST_HOST}/api/greader.php/accounts/ClientLogin
-    Should Not Be Equal    ${out}    200
+    # PHP keeps a changed configuration file in its cache for 2 seconds
+    Wait Until Keyword Succeeds    20 seconds    3 seconds    API login is refused
     Configure freshrss
 
 Check if the refresh interval reaches the cron job
