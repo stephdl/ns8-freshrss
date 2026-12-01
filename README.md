@@ -41,8 +41,10 @@ The FreshRSS account is created at the first sign-in. Its name is the login name
 OpenLDAP has no `memberOf`, so the module reads the members of the groups and writes them in the Dex configuration and in FreshRSS. A timer does it again every 5 minutes: a change in a group takes up to 5 minutes to apply.
 
 - A missing or empty access group lets nobody in.
-- When the user domain cannot be reached, the last known members are kept, for access and for administrators.
-- A user removed from the admin group loses the admin rights. A user added to it gets them at the next refresh, or at the first sign-in when the account does not exist yet.
+- A user who leaves the access group, or the user domain, is disabled in FreshRSS at the next refresh: the open session and the mobile apps stop working. The account and its feeds are kept, and come back with the user.
+- A user removed from the admin group loses the admin rights. A user added to it gets them at the next refresh. A new member who signs in for the first time waits for the next refresh too.
+- A missing admin group keeps the current administrators: it is often a typo or a renamed group.
+- When the user domain cannot be reached, nothing changes: the last known members are kept, for access and for administrators.
 
 ## Mobile apps
 
