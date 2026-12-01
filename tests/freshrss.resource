@@ -41,10 +41,15 @@ Sign in
     ${out} =    Execute Command    python3 /tmp/freshrss-login.py https://${TEST_HOST} ${user} '${pass}' 127.0.0.1
     RETURN    ${out.strip()}
 
-Sign in should give
-    [Arguments]    ${user}    ${expected}    ${pass}=${password}
+Sign in gives
+    [Arguments]    ${user}    ${expected}    ${pass}
     ${out} =    Sign in    ${user}    ${pass}
     Should Be Equal    ${out}    ${expected}
+
+Sign in should give
+    [Arguments]    ${user}    ${expected}    ${pass}=${password}
+    # PHP keeps a changed configuration file in its cache for 2 seconds
+    Wait Until Keyword Succeeds    20 seconds    3 seconds    Sign in gives    ${user}    ${expected}    ${pass}
 
 Apply the groups now
     # The timer refreshes the groups every 5 minutes: do not wait for it
