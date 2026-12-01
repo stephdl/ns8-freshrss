@@ -197,7 +197,8 @@ def freshrss_env(env, oidc, db_password):
         "OIDC_CLIENT_CRYPTO_KEY": oidc["OIDC_CLIENT_CRYPTO_KEY"],
         "OIDC_REMOTE_USER_CLAIM": "preferred_username",
         "OIDC_SCOPES": "openid:profile:email",
-        "OIDC_X_FORWARDED_HEADERS": "X-Forwarded-Host X-Forwarded-Port X-Forwarded-Proto",
+        # Not X-Forwarded-Port: the redirect URI would get ":443" and Dex refuses it
+        "OIDC_X_FORWARDED_HEADERS": "X-Forwarded-Host X-Forwarded-Proto",
         # Without activity, Dex asks the password again after 8 hours
         "OIDC_SESSION_INACTIVITY_TIMEOUT": "28800",
         "OIDC_SESSION_MAX_DURATION": "604800",
