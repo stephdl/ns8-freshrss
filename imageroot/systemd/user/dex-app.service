@@ -25,6 +25,8 @@ ExecStart=/usr/bin/podman run --conmon-pidfile %t/dex-app.pid \
 ExecStop=/usr/bin/podman stop --ignore --cidfile %t/dex-app.ctr-id -t 10
 ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/dex-app.ctr-id
 SyslogIdentifier=%u
+# Dex exits with 2 when it is stopped with SIGTERM
+SuccessExitStatus=2
 PIDFile=%t/dex-app.pid
 Type=forking
 
