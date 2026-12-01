@@ -27,7 +27,7 @@ ExecStart=/usr/bin/podman run --conmon-pidfile %t/mariadb-app.pid \
     ${MARIADB_IMAGE} \
     --character-set-server=utf8mb4 \
     --collation-server=utf8mb4_unicode_ci
-ExecStartPost=/usr/bin/podman exec mariadb-app /bin/sh -c 'until mariadb-admin ping -h127.0.0.1 --protocol=tcp -uroot -p"$$MARIADB_ROOT_PASSWORD" --silent; do sleep 1; done'
+ExecStartPost=/usr/bin/podman exec mariadb-app /bin/sh -c 'export MYSQL_PWD="$$MARIADB_ROOT_PASSWORD"; until mariadb-admin ping -h127.0.0.1 --protocol=tcp -uroot --silent; do sleep 1; done'
 ExecStop=/usr/bin/podman stop --ignore --cidfile %t/mariadb-app.ctr-id -t 10
 ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/mariadb-app.ctr-id
 SyslogIdentifier=%u

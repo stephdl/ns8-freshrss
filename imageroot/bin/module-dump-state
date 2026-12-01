@@ -7,7 +7,13 @@
 
 set -e -o pipefail
 
-podman exec mariadb-app sh -c 'exec mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" \
+# A stopped module has nothing to dump: the backup keeps the volumes and secrets
+if ! systemctl --user -q is-active mariadb-app.service; then
+    exit 0
+fi
+
+# MYSQL_PWD keeps the password out of the process list
+podman exec mariadb-app sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb-dump -uroot \
     --databases freshrss \
     --default-character-set=utf8mb4 \
     --skip-dump-date \
