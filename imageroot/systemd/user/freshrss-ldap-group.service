@@ -5,7 +5,8 @@
 
 [Unit]
 Description=Refresh the FreshRSS access and admin groups from the NS8 user domain
-Requisite=freshrss-app.service
+# No Requisite: a stopped module would log a failed job every 5 minutes.
+# freshrss-apply-config skips FreshRSS when it is not running.
 After=freshrss-app.service
 
 [Service]
