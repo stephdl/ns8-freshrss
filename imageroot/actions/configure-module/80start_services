@@ -9,7 +9,8 @@ set -e
 exec 1>&2
 
 systemctl --user enable freshrss.service freshrss-ldap-group.timer
-systemctl --user restart freshrss.service
+# Name every unit: restarting the pod alone returns before its containers are up
+systemctl --user restart freshrss.service mariadb-app.service dex-app.service freshrss-app.service
 systemctl --user start freshrss-ldap-group.timer
 
 # FreshRSS installs its database at the first start, then takes the NS8 settings
