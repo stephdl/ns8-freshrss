@@ -1,57 +1,109 @@
 {
-    "error": {
-        "403": "Operação não autorizada",
-        "cannot_retrieve_installed_modules": "Não é possível recuperar módulos instalados",
-        "401": "Autenticação inválida",
-        "cannot_retrieve_module_info": "Não é possível recuperar informações do módulo",
-        "generic_error": "Algo deu errado",
-        "error": "Erro",
-        "network_timeout": "Tempo limite da rede",
-        "404": "Recurso não encontrado",
-        "network_error": "Erro de rede",
-        "validation_error": "Erros de validação"
-    },
-    "settings": {
-        "test_field": "Campo de teste",
-        "configure_instance": "Configurar {instância}",
-        "save": "Gravar",
-        "title": "Configurações"
-    },
-    "common": {
-        "required": "Obrigatório",
-        "work_in_progress": "Trabalho em progresso",
-        "processing": "Processando..."
-    },
-    "status": {
-        "created": "Criado",
-        "size": "Tamanho",
-        "name": "Nome",
-        "no_images": "Sem imagens",
-        "app_volumes": "Volume do aplicativo | Volumes dos aplicativos",
-        "services": "Serviço | Serviços",
-        "app_images": "Imagem do aplicativo | Imagens dos aplicativos",
-        "no_services": "Nenhum serviço",
-        "app_instance": "Instância do aplicativo",
-        "mount": "Montar",
-        "title": "Estado",
-        "installation_node": "Nó de instalação",
-        "node": "Node",
-        "no_volumes": "Sem volumes"
-    },
-    "about": {
-        "title": "Sobre"
-    },
-    "action": {
-        "list-backup-repositories": "Listar repositórios de backup",
-        "get-module-info": "Obtenha informações do módulo",
-        "list-installed-modules": "Listar módulos instalados",
-        "list-backups": "Listar backups",
-        "get-status": "Obter status",
-        "configure-module": "Configurar módulo",
-        "get-configuration": "Obter configuração",
-        "get-name": "Obter nome"
-    },
-    "task": {
-        "cannot_create_task": "Não é possível criar a tarefa {action}"
-    }
+  "common": {
+    "required": "Obrigatório",
+    "work_in_progress": "Trabalho em curso",
+    "processing": "A processar...",
+    "loading": "A carregar..."
+  },
+  "status": {
+    "title": "Estado",
+    "app_instance": "Instância da aplicação",
+    "services": "Serviço | Serviços",
+    "app_images": "Imagem da aplicação | Imagens da aplicação",
+    "app_volumes": "Volume da aplicação | Volumes da aplicação",
+    "installation_node": "Nó de instalação",
+    "node": "Nó",
+    "name": "Nome",
+    "size": "Tamanho",
+    "created": "Criado",
+    "mount": "Ponto de montagem",
+    "no_services": "Nenhum serviço",
+    "no_images": "Nenhuma imagem",
+    "no_volumes": "Nenhum volume",
+    "not_configured": "Não configurado",
+    "open_webapp": "Abrir FreshRSS",
+    "configure": "Configurar",
+    "application": "Aplicação",
+    "restart_application": "Reiniciar a aplicação",
+    "restart_module_warning": "Tem a certeza de que quer reiniciar {name}? O serviço ficará indisponível durante alguns instantes.",
+    "go_to_node_details": "Ver os detalhes do nó",
+    "failed_services": "Serviços com falha",
+    "all_services_running": "Todos os serviços estão a funcionar",
+    "search_images": "Procurar imagens",
+    "search_volumes": "Procurar volumes",
+    "webapp": "Aplicação web FreshRSS"
+  },
+  "settings": {
+    "title": "Definições",
+    "web_access": "Acesso web",
+    "host": "Nome do anfitrião",
+    "disabled": "Desativado",
+    "enabled": "Ativado",
+    "authentication": "Autenticação",
+    "no_user_domain_title": "Nenhum domínio de utilizadores",
+    "no_user_domain_description": "Os utilizadores iniciam sessão no FreshRSS com a conta do domínio de utilizadores. Crie ou junte-se primeiro a um domínio de utilizadores (OpenLDAP ou Active Directory).",
+    "go_to_domains": "Ir para Domínios e utilizadores",
+    "user_domain": "Domínio de utilizadores",
+    "choose_user_domain": "Escolha um domínio de utilizadores",
+    "access_group": "Grupo de acesso (opcional)",
+    "choose_access_group": "Todos os utilizadores do domínio",
+    "access_group_helper": "Só os membros deste grupo podem iniciar sessão. A lista de membros é atualizada a cada 5 minutos.",
+    "access_group_helper_none": "Todos os utilizadores do domínio podem iniciar sessão. A conta FreshRSS é criada no primeiro início de sessão.",
+    "admin_group": "Grupo de administradores",
+    "choose_admin_group": "Escolher um grupo",
+    "admin_group_helper": "Os membros deste grupo gerem os utilizadores do FreshRSS e as definições do sistema. A lista de membros é atualizada a cada 5 minutos.",
+    "no_admin_title": "Nenhum administrador",
+    "no_admin_description": "Sem grupo de administradores, ninguém pode gerir os utilizadores do FreshRSS nem as definições do sistema. Cada um continua a ler os seus próprios feeds.",
+    "feeds": "Feeds",
+    "refresh_minutes": "Atualização dos feeds",
+    "choose_refresh_minutes": "Escolher um intervalo",
+    "every_minutes": "A cada minuto | A cada {minutes} minutos",
+    "api_enabled": "Aplicações móveis",
+    "api_enabled_tooltip": "Permite aplicações móveis e de secretária, como NetNewsWire, Reeder ou ReadYou, através das API Google Reader e Fever.",
+    "api_password_title": "Cada utilizador define uma palavra-passe API",
+    "api_password_description": "As aplicações não podem usar o início de sessão do domínio. Cada utilizador abre Configuração, depois Perfil no FreshRSS, e define uma palavra-passe API para as aplicações.",
+    "email": "Email",
+    "no_smarthost_title": "Sem relay de email",
+    "no_smarthost_description": "O FreshRSS envia email através do relay de email do cluster. Configure o relay de email para o ativar.",
+    "go_to_smarthost": "Ir para notificações por email",
+    "smarthost_description": "O FreshRSS envia email através do relay de email do cluster, a partir de {sender}.",
+    "save": "Guardar",
+    "instance_configuration": "Configurar {instance}",
+    "configuring": "A configurar...",
+    "no_route_title": "Esta instância não tem endereço web",
+    "no_route_description": "Esta instância é um clone e mantém o nome do anfitrião da origem. Defina um novo nome do anfitrião e guarde para tornar o FreshRSS acessível.",
+    "domain_already_used_in_traefik": "Este nome de anfitrião já está em uso",
+    "user_domain_not_found": "Este domínio de utilizadores não existe"
+  },
+  "about": {
+    "title": "Acerca de"
+  },
+  "task": {
+    "cannot_create_task": "Não é possível criar a tarefa {action}"
+  },
+  "action": {
+    "get-status": "Obter o estado",
+    "get-configuration": "Obter a configuração",
+    "configure-module": "Configurar o módulo",
+    "get-module-info": "Obter as informações do módulo",
+    "get-name": "Obter o nome",
+    "list-backup-repositories": "Listar os repositórios de cópia de segurança",
+    "list-backups": "Listar as cópias de segurança",
+    "list-installed-modules": "Listar os módulos instalados",
+    "list-domain-groups": "Listar os grupos do domínio",
+    "restart-module": "Reiniciar o módulo"
+  },
+  "error": {
+    "error": "Erro",
+    "generic_error": "Algo correu mal",
+    "validation_error": "Erro de validação",
+    "network_error": "Erro de rede",
+    "network_timeout": "Tempo limite da rede esgotado",
+    "401": "Autenticação inválida",
+    "403": "Operação não autorizada",
+    "404": "Recurso não encontrado",
+    "cannot_retrieve_module_info": "Não é possível obter as informações do módulo",
+    "cannot_retrieve_installed_modules": "Não é possível obter os módulos instalados",
+    "cannot_retrieve_configuration": "Não é possível obter a configuração"
+  }
 }

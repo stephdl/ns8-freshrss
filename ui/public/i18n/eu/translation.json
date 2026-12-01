@@ -1,57 +1,109 @@
 {
-    "error": {
-        "403": "Eragiketa baimendu gabea",
-        "cannot_retrieve_installed_modules": "Ezin dira instalatutako moduluak berreskuratu",
-        "401": "Autentifikazio baliogabea",
-        "cannot_retrieve_module_info": "Ezin da moduluaren informazioa berreskuratu",
-        "generic_error": "Zerbait okertu da",
-        "error": "Errorea",
-        "network_timeout": "Sarearen denbora-muga",
-        "404": "Baliabidea ez da aurkitu",
-        "network_error": "Sare-errorea",
-        "validation_error": "Balioztatze-errorea"
-    },
-    "settings": {
-        "test_field": "Proba-eremua",
-        "configure_instance": "{instance} konfiguratu",
-        "save": "Gorde",
-        "title": "Ezarpenak"
-    },
-    "common": {
-        "required": "Beharrezkoa",
-        "work_in_progress": "Lanak martxan",
-        "processing": "Prozesatzen..."
-    },
-    "status": {
-        "created": "Sortuta",
-        "size": "Tamaina",
-        "name": "Izena",
-        "no_images": "Irudirik ez",
-        "app_volumes": "Aplikazioaren bolumena | Aplikazioen bolumenak",
-        "services": "Zerbitzua | Zerbitzuak",
-        "app_images": "Aplikazioaren irudia | Aplikazioen irudiak",
-        "no_services": "Zerbitzurik ez",
-        "app_instance": "Aplikazioaren instantzia",
-        "mount": "Muntatu",
-        "title": "Egoera",
-        "installation_node": "Instalazio-nodoa",
-        "node": "Nodoa",
-        "no_volumes": "Bolumenik ez"
-    },
-    "about": {
-        "title": "Honi buruz"
-    },
-    "action": {
-        "list-backup-repositories": "Babeskopien biltegiak ikusi",
-        "get-module-info": "Moduluaren informazioa berreskuratu",
-        "list-installed-modules": "Instalatutako moduluak ikusi",
-        "list-backups": "Babeskopiak ikusi",
-        "get-status": "Egoera berreskuratu",
-        "configure-module": "Modulua konfiguratu",
-        "get-configuration": "Konfigurazioa berreskuratu",
-        "get-name": "Izena berreskuratu"
-    },
-    "task": {
-        "cannot_create_task": "Ezin da zeregina {action} sortu"
-    }
+  "common": {
+    "required": "Derrigorrezkoa",
+    "work_in_progress": "Lanean",
+    "processing": "Prozesatzen...",
+    "loading": "Kargatzen..."
+  },
+  "status": {
+    "title": "Egoera",
+    "app_instance": "Aplikazioaren instantzia",
+    "services": "Zerbitzua | Zerbitzuak",
+    "app_images": "Aplikazioaren irudia | Aplikazioaren irudiak",
+    "app_volumes": "Aplikazioaren bolumena | Aplikazioaren bolumenak",
+    "installation_node": "Instalazio nodoa",
+    "node": "Nodoa",
+    "name": "Izena",
+    "size": "Tamaina",
+    "created": "Sortua",
+    "mount": "Muntatze puntua",
+    "no_services": "Zerbitzurik ez",
+    "no_images": "Irudirik ez",
+    "no_volumes": "Bolumenik ez",
+    "not_configured": "Konfiguratu gabe",
+    "open_webapp": "Ireki FreshRSS",
+    "configure": "Konfiguratu",
+    "application": "Aplikazioa",
+    "restart_application": "Berrabiarazi aplikazioa",
+    "restart_module_warning": "Ziur {name} berrabiarazi nahi duzula? Zerbitzua une batez ez da erabilgarri egongo.",
+    "go_to_node_details": "Joan nodoaren xehetasunetara",
+    "failed_services": "Huts egin duten zerbitzuak",
+    "all_services_running": "Zerbitzu guztiak martxan daude",
+    "search_images": "Bilatu irudiak",
+    "search_volumes": "Bilatu bolumenak",
+    "webapp": "FreshRSS web aplikazioa"
+  },
+  "settings": {
+    "title": "Ezarpenak",
+    "web_access": "Web sarbidea",
+    "host": "Ostalari-izena",
+    "disabled": "Desgaituta",
+    "enabled": "Gaituta",
+    "authentication": "Autentifikazioa",
+    "no_user_domain_title": "Ez dago erabiltzaile-domeinurik",
+    "no_user_domain_description": "Erabiltzaileek erabiltzaile-domeinuko kontuarekin hasten dute saioa FreshRSS-n. Sortu edo batu lehenik erabiltzaile-domeinu batera (OpenLDAP edo Active Directory).",
+    "go_to_domains": "Joan Domeinuak eta erabiltzaileak atalera",
+    "user_domain": "Erabiltzaile-domeinua",
+    "choose_user_domain": "Aukeratu erabiltzaile-domeinu bat",
+    "access_group": "Sarbide-taldea (aukerakoa)",
+    "choose_access_group": "Domeinuko erabiltzaile guztiak",
+    "access_group_helper": "Talde honetako kideek bakarrik has dezakete saioa. Kideen zerrenda 5 minuturo eguneratzen da.",
+    "access_group_helper_none": "Domeinuko erabiltzaile guztiek has dezakete saioa. Haien FreshRSS kontua lehen saio-hasieran sortzen da.",
+    "admin_group": "Administratzaileen taldea",
+    "choose_admin_group": "Aukeratu talde bat",
+    "admin_group_helper": "Talde honetako kideek FreshRSS erabiltzaileak eta sistemaren ezarpenak kudeatzen dituzte. Kideen zerrenda 5 minuturo eguneratzen da.",
+    "no_admin_title": "Administratzailerik ez",
+    "no_admin_description": "Administratzaileen talderik gabe, inork ezin ditu FreshRSS erabiltzaileak eta sistemaren ezarpenak kudeatu. Bakoitzak bere jarioak irakurtzen jarraitzen du.",
+    "feeds": "Jarioak",
+    "refresh_minutes": "Jarioen eguneraketa",
+    "choose_refresh_minutes": "Aukeratu tarte bat",
+    "every_minutes": "Minuturo | {minutes} minuturo",
+    "api_enabled": "Mugikorreko aplikazioak",
+    "api_enabled_tooltip": "Mugikorreko eta mahaigaineko aplikazioak onartzen ditu, NetNewsWire, Reeder edo ReadYou adibidez, Google Reader eta Fever APIen bidez.",
+    "api_password_title": "Erabiltzaile bakoitzak API pasahitz bat ezartzen du",
+    "api_password_description": "Aplikazioek ezin dute domeinuko saio-hasiera erabili. Erabiltzaile bakoitzak Konfigurazioa ireki, gero Profila FreshRSS-n, eta API pasahitz bat ezartzen du aplikazioentzat.",
+    "email": "Posta",
+    "no_smarthost_title": "Posta-errelerik ez",
+    "no_smarthost_description": "FreshRSS-k klusterraren posta-errelearen bidez bidaltzen du posta. Konfiguratu posta-errelea gaitzeko.",
+    "go_to_smarthost": "Joan posta jakinarazpenetara",
+    "smarthost_description": "FreshRSS-k klusterraren posta-errelearen bidez bidaltzen du posta, {sender} helbidetik.",
+    "save": "Gorde",
+    "instance_configuration": "Konfiguratu {instance}",
+    "configuring": "Konfiguratzen...",
+    "no_route_title": "Instantzia honek ez du web helbiderik",
+    "no_route_description": "Instantzia hau klon bat da eta jatorriaren ostalari-izena gordetzen du. Ezarri ostalari-izen berri bat eta gorde FreshRSS eskuragarri egiteko.",
+    "domain_already_used_in_traefik": "Ostalari-izen hau erabilita dago",
+    "user_domain_not_found": "Erabiltzaile-domeinu hau ez da existitzen"
+  },
+  "about": {
+    "title": "Honi buruz"
+  },
+  "task": {
+    "cannot_create_task": "Ezin da {action} ataza sortu"
+  },
+  "action": {
+    "get-status": "Lortu egoera",
+    "get-configuration": "Lortu konfigurazioa",
+    "configure-module": "Konfiguratu modulua",
+    "get-module-info": "Lortu moduluaren informazioa",
+    "get-name": "Lortu izena",
+    "list-backup-repositories": "Zerrendatu babeskopien biltegiak",
+    "list-backups": "Zerrendatu babeskopiak",
+    "list-installed-modules": "Zerrendatu instalatutako moduluak",
+    "list-domain-groups": "Zerrendatu domeinuko taldeak",
+    "restart-module": "Berrabiarazi modulua"
+  },
+  "error": {
+    "error": "Errorea",
+    "generic_error": "Zerbait gaizki joan da",
+    "validation_error": "Balidazio errorea",
+    "network_error": "Sareko errorea",
+    "network_timeout": "Sareko denbora-muga gainditu da",
+    "401": "Autentifikazio baliogabea",
+    "403": "Eragiketa ez dago baimenduta",
+    "404": "Ez da baliabidea aurkitu",
+    "cannot_retrieve_module_info": "Ezin da moduluaren informazioa lortu",
+    "cannot_retrieve_installed_modules": "Ezin dira instalatutako moduluak lortu",
+    "cannot_retrieve_configuration": "Ezin da konfigurazioa lortu"
+  }
 }
