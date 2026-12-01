@@ -1,1 +1,10 @@
-# Placeholder, see bug NethServer/dev#7058
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import agent
+
+agent.bind_user_domains([])

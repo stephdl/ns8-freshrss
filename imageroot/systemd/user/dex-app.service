@@ -1,0 +1,32 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Podman dex-app.service
+BindsTo=freshrss.service
+After=freshrss.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/dex-app.pid %t/dex-app.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/dex-app.pid \
+    --cidfile %t/dex-app.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/freshrss.pod-id --replace -d --name dex-app \
+    --env-file=./secrets/dex.env \
+    --volume ./dex/config.yaml:/etc/dex/config.yaml:ro,z \
+    --volume dex-data:/var/dex:z \
+    ${DEX_IMAGE} dex serve /etc/dex/config.yaml
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/dex-app.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/dex-app.ctr-id
+SyslogIdentifier=%u
+PIDFile=%t/dex-app.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

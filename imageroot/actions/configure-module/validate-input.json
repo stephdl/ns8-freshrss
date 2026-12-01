@@ -1,35 +1,65 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
-    "title": "Configure kickstart",
-    "$id": "http://nethserver.org/json-schema/task/input/kickstart/configure-module",
-    "description": "Configure kickstart",
+    "title": "Configure FreshRSS",
+    "$id": "http://nethserver.org/json-schema/task/input/freshrss/configure-module",
+    "description": "Configure FreshRSS",
     "examples": [
         {
-            "host": "kickstart.domain.org",
-            "http2https": true,
-            "lets_encrypt": true
+            "host": "rss.example.org",
+            "lets_encrypt": true,
+            "user_domain": "example.org",
+            "access_group": "",
+            "admin_group": "rss-admins",
+            "api_enabled": true,
+            "refresh_minutes": 30
         }
     ],
     "type": "object",
     "required": [
-        "host"
+        "host",
+        "lets_encrypt",
+        "user_domain",
+        "access_group",
+        "admin_group",
+        "api_enabled",
+        "refresh_minutes"
     ],
     "properties": {
         "host": {
             "type": "string",
-            "description": "Host name for the application, like 'kickstart.domain.org'",
+            "description": "Host name of FreshRSS, like rss.example.org",
             "format": "hostname",
             "pattern": "\\."
         },
         "lets_encrypt": {
             "type": "boolean",
-            "title": "Let's Encrypt certificate",
-            "description": "Request a valid Let's Encrypt certificate."
+            "description": "Request a Let's Encrypt certificate"
         },
-        "http2https": {
+        "user_domain": {
+            "type": "string",
+            "description": "NS8 user domain used to sign in",
+            "minLength": 1
+        },
+        "access_group": {
+            "type": "string",
+            "description": "Only members of this group can sign in. Empty means every user of the domain"
+        },
+        "admin_group": {
+            "type": "string",
+            "description": "Members of this group are FreshRSS administrators. Empty means no administrator"
+        },
+        "api_enabled": {
             "type": "boolean",
-            "title": "HTTP to HTTPS redirection",
-            "description": "Redirect all the HTTP requests to HTTPS"
+            "description": "Allow mobile apps through the Google Reader and Fever APIs, with an API password set by each user"
+        },
+        "refresh_minutes": {
+            "type": "integer",
+            "description": "Minutes between two refreshes of the feeds",
+            "enum": [15, 30, 60]
+        },
+        "replace": {
+            "type": "boolean",
+            "description": "Set by restore and move: the host name belongs to the instance being replaced"
         }
     }
 }

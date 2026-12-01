@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import os
+import sys
+import json
+import agent
+from agent.ldapproxy import Ldapproxy
+
+request = json.load(sys.stdin)
+E = request['environment']
+
+user_domain = E.get("USER_DOMAIN", "")
+if user_domain not in Ldapproxy().get_domains_list():
+    # Nobody could sign in. Keep the data and let the admin pick a domain.
+    print(agent.SD_WARNING + f"User domain {user_domain} not found on this cluster: choose a user domain in Settings", file=sys.stderr)
+    sys.exit(0)
+
+configure_retval = agent.tasks.run(agent_id=os.environ['AGENT_ID'], action='configure-module', data={
+    "host": E["TRAEFIK_HOST"],
+    # The certificate is requested again only if the admin wants it
+    "lets_encrypt": False,
+    "user_domain": user_domain,
+    "access_group": E.get("ACCESS_GROUP", ""),
+    "admin_group": E.get("ADMIN_GROUP", ""),
+    "api_enabled": E.get("FRESHRSS_API_ENABLED", "yes") == "yes",
+    "refresh_minutes": int(E.get("FRESHRSS_REFRESH_MINUTES") or 30),
+    "replace": bool(request.get("replace")),
+})
+agent.assert_exp(configure_retval['exit_code'] == 0, "The configure-module subtask failed!")

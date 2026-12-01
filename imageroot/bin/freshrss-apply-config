@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Write the Dex and FreshRSS configuration from the module environment, the
+# NS8 user domain and the smarthost, then push the settings into FreshRSS.
+# Idempotent: run by configure-module, update-module, the events and a timer.
+# With --no-app, only the files are written and nothing is restarted.
+#
+
+import os
+import sys
+import json
+import time
+import tempfile
+import subprocess
+import http.client
+import agent
+from agent.ldapproxy import Ldapproxy
+from ldap3 import Server, Connection
+from ldap3.utils.conv import escape_filter_chars
+
+# Matches no user. Used when the access group cannot be resolved, so a
+# directory problem never opens access to the whole domain.
+DENY_ALL = "(&(uid=*)(!(uid=*)))"
+
+# Keep this connector id: Dex puts it in the subject claim
+CONNECTOR_ID = "ldap"
+
+# FreshRSS needs a default user at install time. It is the first admin,
+# this placeholder is used while the admin group has no member.
+NO_ADMIN = "_ns8_no_admin"
+
+# The first start installs the FreshRSS database
+STARTUP_TIMEOUT = 300
+
+
+def read_envfile(path):
+    try:
+        return agent.read_envfile(path)
+    except FileNotFoundError:
+        return {}
+
+
+def write_file(path, content, mode=0o644):
+    """Write content if it changed. Return True when the file changed."""
+    try:
+        with open(path) as fp:
+            if fp.read() == content:
+                return False
+    except FileNotFoundError:
+        pass
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+    with os.fdopen(fd, "w") as fp:
+        fp.write(content)
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+    return True
+
+
+def read_file(path, default):
+    try:
+        with open(path) as fp:
+            return fp.read()
+    except FileNotFoundError:
+        return default
+
+
+def connect(domain):
+    try:
+        return Connection(Server(domain["host"], port=int(domain["port"]), connect_timeout=5),
+            domain["bind_dn"], domain["bind_password"], auto_bind=True, receive_timeout=10)
+    except Exception as ex:
+        print(agent.SD_WARNING + f"Cannot bind to the user domain: {ex}", file=sys.stderr)
+        return None
+
+
+def group_members(conn, domain, group):
+    """Login names of the group members, [] if the group is missing, None on error."""
+    egroup = escape_filter_chars(group)
+    try:
+        if domain["schema"] == "ad":
+            conn.search(domain["base_dn"], f"(&(objectClass=group)(cn={egroup}))", attributes=["cn"])
+            if not conn.entries:
+                print(agent.SD_WARNING + f"Group {group} not found", file=sys.stderr)
+                return []
+            # Matching rule in chain: nested group members are included
+            gdn = escape_filter_chars(conn.entries[0].entry_dn)
+            conn.search(domain["base_dn"],
+                f"(&(objectClass=user)(objectCategory=person)(memberOf:1.2.840.113556.1.4.1941:={gdn}))",
+                attributes=["sAMAccountName"])
+            return sorted(str(e.sAMAccountName) for e in conn.entries)
+        # NS8 OpenLDAP has no memberOf: read the members of the posixGroup
+        conn.search(domain["base_dn"], f"(&(objectClass=posixGroup)(cn={egroup}))", attributes=["memberUid"])
+        if not conn.entries:
+            print(agent.SD_WARNING + f"Group {group} not found", file=sys.stderr)
+            return []
+        return sorted(conn.entries[0].entry_attributes_as_dict.get("memberUid", []))
+    except Exception as ex:
+        print(agent.SD_WARNING + f"Cannot read the group {group}: {ex}", file=sys.stderr)
+        return None
+
+
+def access_clause(domain, members):
+    if not members:
+        return DENY_ALL
+    attr = "sAMAccountName" if domain["schema"] == "ad" else "uid"
+    return "(|" + "".join(f"({attr}={escape_filter_chars(m)})" for m in members) + ")"
+
+
+def dex_config(env, domain_name, domain, clause):
+    host = env["TRAEFIK_HOST"]
+    rfc2307 = domain["schema"] == "rfc2307"
+    user_class = "(objectClass=posixAccount)" if rfc2307 else "(&(objectClass=user)(objectCategory=person))"
+    hidden = Ldapproxy().get_ldap_users_search_filter_clause(domain_name)
+    login_attr = "uid" if rfc2307 else "sAMAccountName"
+    user_search = {
+        "baseDN": domain["base_dn"],
+        "filter": f"(&{user_class}{hidden}{clause})",
+        "username": login_attr,
+        # The login name, not a DN or GUID: FreshRSS keys its accounts on it
+        "idAttr": login_attr,
+        # Dex refuses an entry without mail, and NS8 users often have none
+        "emailSuffix": domain_name,
+        # NS8 OpenLDAP splits cn and sn badly, displayName is reliable
+        "nameAttr": "displayName",
+        "preferredUsernameAttr": login_attr,
+    }
+    return {
+        "issuer": f"https://{host}/dex",
+        "storage": {"type": "sqlite3", "config": {"file": "/var/dex/dex.db"}},
+        "web": {"http": "0.0.0.0:5556"},
+        "logger": {"level": "info", "format": "text"},
+        "oauth2": {"skipApprovalScreen": True},
+        "enablePasswordDB": False,
+        "staticClients": [{
+            "id": "freshrss",
+            "name": "FreshRSS",
+            "secretEnv": "DEX_CLIENT_SECRET",
+            "redirectURIs": [f"https://{host}/i/oidc/"],
+        }],
+        "connectors": [{
+            "type": "ldap",
+            "id": CONNECTOR_ID,
+            "name": domain_name,
+            "config": {
+                "host": f"accountprovider:{domain['port']}",
+                # ldapproxy listens on the node loopback only
+                "insecureNoSSL": True,
+                "bindDN": domain["bind_dn"],
+                "bindPW": "$DEX_LDAP_BINDPW",
+                "usernamePrompt": "Username",
+                "userSearch": user_search,
+            },
+        }],
+    }
+
+
+def apache_config(env):
+    lines = [
+        "# Generated by freshrss-apply-config, changes are overwritten",
+        # FreshRSS trusts these headers from the proxy as the login name.
+        # Only mod_auth_openidc sets the user, never the client.
+        "RequestHeader unset Remote-User early",
+        "RequestHeader unset X-WebAuth-User early",
+    ]
+    if env.get("TRAEFIK_LETS_ENCRYPT") != "True":
+        # Without Let's Encrypt, Traefik serves a self-signed certificate for Dex
+        lines.append("OIDCSSLValidateServer Off")
+    return "\n".join(lines) + "\n"
+
+
+def freshrss_env(env, oidc, db_password):
+    host = env["TRAEFIK_HOST"]
+    minutes = int(env.get("FRESHRSS_REFRESH_MINUTES") or 30)
+    install = " ".join([
+        "--auth-type http_auth",
+        f"--default-user {NO_ADMIN}",
+        f"--base-url https://{host}",
+        "--db-type mysql --db-host 127.0.0.1:3306 --db-base freshrss --db-user freshrss",
+        f"--db-password {db_password}",
+    ])
+    values = {
+        "LISTEN": "0.0.0.0:8080",
+        "CRON_MIN": f"*/{minutes}",
+        # Traefik reaches the pod through the gateway
+        "TRUSTED_PROXY": "10.0.2.2",
+        "OIDC_ENABLED": "1",
+        "OIDC_PROVIDER_METADATA_URL": f"https://{host}/dex/.well-known/openid-configuration",
+        "OIDC_CLIENT_ID": "freshrss",
+        "OIDC_CLIENT_SECRET": oidc["OIDC_CLIENT_SECRET"],
+        "OIDC_CLIENT_CRYPTO_KEY": oidc["OIDC_CLIENT_CRYPTO_KEY"],
+        "OIDC_REMOTE_USER_CLAIM": "preferred_username",
+        "OIDC_SCOPES": "openid:profile:email",
+        "OIDC_X_FORWARDED_HEADERS": "X-Forwarded-Host X-Forwarded-Port X-Forwarded-Proto",
+        # Without activity, Dex asks the password again after 8 hours
+        "OIDC_SESSION_INACTIVITY_TIMEOUT": "28800",
+        "OIDC_SESSION_MAX_DURATION": "604800",
+        # Read once, at the first start; later changes go through apply-settings.php
+        "FRESHRSS_INSTALL": install,
+    }
+    return "".join(f"{k}={v}\n" for k, v in values.items())
+
+
+def smtp_settings(host):
+    rdb = agent.redis_connect(use_replica=True)
+    smtp = agent.get_smarthost_settings(rdb)
+    if not smtp["enabled"] or not smtp["host"]:
+        return None
+    # From inside the pod, 10.0.2.2 is the node loopback
+    smtp_host = "10.0.2.2" if smtp["host"] in ("127.0.0.1", "localhost") else smtp["host"]
+    secure = {"tls": "ssl", "starttls": "tls"}.get(smtp["encrypt_smtp"], "")
+    return {
+        "hostname": host,
+        "host": smtp_host,
+        "port": int(smtp["port"]),
+        "auth": bool(smtp["username"]),
+        "auth_type": "",
+        "username": smtp["username"],
+        "password": smtp["password"],
+        "secure": secure,
+        # No opportunistic STARTTLS when the admin chose no encryption
+        "auto_tls": secure != "",
+        "from": f"noreply@{host}",
+    }
+
+
+def wait_for_freshrss(port):
+    """The API page answers once the install and the migrations are done."""
+    deadline = time.time() + STARTUP_TIMEOUT
+    while time.time() < deadline:
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", int(port), timeout=5)
+            conn.request("GET", "/api/")
+            if conn.getresponse().status == 200:
+                return True
+        except OSError:
+            pass
+        time.sleep(3)
+    return False
+
+
+def apply_settings(settings):
+    # The settings hold the SMTP password: pass them in a private file, not on the command line
+    script = os.path.join(os.environ["AGENT_INSTALL_DIR"], "etc", "apply-settings.php")
+    with tempfile.NamedTemporaryFile("w", dir="secrets", prefix=".settings-", suffix=".env") as tmp:
+        os.chmod(tmp.name, 0o600)
+        tmp.write("NS8_SETTINGS=" + json.dumps(settings) + "\n")
+        tmp.flush()
+        with open(script) as fp:
+            subprocess.run(["podman", "exec", "-i", "-u", "www-data", "--env-file", tmp.name,
+                "freshrss-app", "php"], stdin=fp, stdout=sys.stderr, check=True)
+
+
+def main():
+    no_app = "--no-app" in sys.argv
+    env = os.environ
+    domain_name = env["USER_DOMAIN"]
+    host = env["TRAEFIK_HOST"]
+    os.makedirs("dex", exist_ok=True)
+    os.makedirs("freshrss", exist_ok=True)
+
+    oidc = read_envfile("secrets/oidc.env")
+    db_password = read_envfile("secrets/mariadb.env")["MARIADB_PASSWORD"]
+    clause_path = "dex/access-clause"
+    admins_path = "freshrss/admins"
+    dex_path = "dex/config.yaml"
+
+    domain = Ldapproxy().get_domain(domain_name)
+    admins = None
+    if domain:
+        conn = connect(domain)
+        clause = ""
+        if env.get("ACCESS_GROUP"):
+            members = group_members(conn, domain, env["ACCESS_GROUP"]) if conn else None
+            # Directory unreachable: keep the last known access
+            clause = read_file(clause_path, DENY_ALL) if members is None else access_clause(domain, members)
+        if env.get("ADMIN_GROUP"):
+            admins = group_members(conn, domain, env["ADMIN_GROUP"]) if conn else None
+        else:
+            admins = []
+        if conn:
+            conn.unbind()
+        write_file(clause_path, clause)
+        dex_changed = write_file(dex_path, json.dumps(dex_config(env, domain_name, domain, clause), indent=2) + "\n")
+        bindpw = domain["bind_password"]
+    else:
+        # The domain was removed: nobody can sign in, data stays untouched
+        print(agent.SD_WARNING + f"User domain {domain_name} not found, sign-in is disabled", file=sys.stderr)
+        dex_changed = False
+        try:
+            with open(dex_path) as fp:
+                cfg = json.load(fp)
+            cfg["connectors"][0]["config"]["userSearch"]["filter"] = DENY_ALL
+            dex_changed = write_file(dex_path, json.dumps(cfg, indent=2) + "\n")
+        except (FileNotFoundError, KeyError, IndexError, ValueError):
+            pass
+        bindpw = read_envfile("secrets/dex.env").get("DEX_LDAP_BINDPW", "")
+
+    dex_changed |= write_file("secrets/dex.env",
+        f"DEX_CLIENT_SECRET={oidc['OIDC_CLIENT_SECRET']}\nDEX_LDAP_BINDPW={bindpw}\n", 0o600)
+    app_changed = write_file("secrets/freshrss.env", freshrss_env(env, oidc, db_password), 0o600)
+    # Mounted as a single file: a new inode is seen only after a restart
+    app_changed |= write_file("freshrss/ns8.conf", apache_config(env))
+
+    if no_app:
+        return
+
+    # try-restart: the services may be stopped on purpose
+    if dex_changed:
+        agent.run_helper("systemctl", "--user", "try-restart", "dex-app.service").check_returncode()
+    if app_changed:
+        agent.run_helper("systemctl", "--user", "try-restart", "freshrss-app.service").check_returncode()
+
+    if subprocess.run(["systemctl", "--user", "-q", "is-active", "freshrss-app.service"]).returncode != 0:
+        print("freshrss-app.service is not running, settings are applied at its next start", file=sys.stderr)
+        return
+    app_port = env["TCP_PORTS"].split(",")[0]
+    agent.assert_exp(wait_for_freshrss(app_port), "FreshRSS did not start in time")
+
+    if admins is None:
+        # Keep the current admins rather than locking everybody out
+        previous = read_file(admins_path, "")
+        default_user = previous.split()[0] if previous.split() else NO_ADMIN
+    else:
+        write_file(admins_path, "\n".join(admins) + "\n" if admins else "")
+        default_user = admins[0] if admins else NO_ADMIN
+
+    apply_settings({
+        "base_url": f"https://{host}",
+        "api_enabled": env.get("FRESHRSS_API_ENABLED", "yes") == "yes",
+        "default_user": default_user,
+        "smtp": smtp_settings(host),
+        "admins": admins,
+    })
+
+
+main()

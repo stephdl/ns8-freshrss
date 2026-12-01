@@ -1,1 +1,45 @@
-# Placeholder, see bug NethServer/dev#7058
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import os
+import sys
+import json
+import agent
+
+data = json.load(sys.stdin)
+
+module_id = os.environ['MODULE_ID']
+lets_encrypt = data["lets_encrypt"]
+app_port, dex_port = os.environ["TCP_PORTS"].split(",")
+
+routes = [
+    {
+        'instance': module_id,
+        'url': 'http://127.0.0.1:' + app_port,
+        'host': os.environ["TRAEFIK_HOST"],
+    },
+    {
+        # The Dex issuer is https://<host>/dex, Dex expects the prefix
+        'instance': module_id + '-dex',
+        'url': 'http://127.0.0.1:' + dex_port,
+        'host': os.environ["TRAEFIK_HOST"],
+        'path': '/dex',
+        'strip_prefix': False,
+    },
+]
+
+for route in routes:
+    route.update({
+        'http2https': True,
+        'lets_encrypt': lets_encrypt,
+        'lets_encrypt_check': True,
+        'lets_encrypt_cleanup': True,
+    })
+    agent.set_route(route)
+
+# Reached only when both routes got their certificate: the OIDC TLS check relies on it
+agent.set_env("TRAEFIK_LETS_ENCRYPT", lets_encrypt)

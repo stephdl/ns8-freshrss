@@ -1,0 +1,43 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Pod of the FreshRSS instance: MariaDB, Dex and FreshRSS
+
+[Unit]
+Description=Podman freshrss.service
+Requires=mariadb-app.service dex-app.service freshrss-app.service
+Before=mariadb-app.service dex-app.service freshrss-app.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/freshrss.pid %t/freshrss.pod-id
+# --map-gw makes the gateway 10.0.2.2 lead to the node loopback, where
+# ldapproxy, the smarthost and Traefik listen. FreshRSS calls Dex through its
+# public URL, so the host name must reach Traefik. Do not set --hostname: it
+# would map TRAEFIK_HOST to the pod address.
+# TCP_PORTS is split here and never stored: the core gives a clone or a
+# restore new ports.
+ExecStartPre=/bin/bash -c 'IFS=, read -r app dex <<<"$$TCP_PORTS"; \
+    exec /usr/bin/podman pod create --infra-conmon-pidfile %t/freshrss.pid \
+    --pod-id-file %t/freshrss.pod-id \
+    --name freshrss \
+    --network=pasta:-a,10.0.2.100,-n,24,-g,10.0.2.2,--map-gw \
+    --publish 127.0.0.1:$$app:8080 \
+    --publish 127.0.0.1:$$dex:5556 \
+    --add-host=accountprovider:10.0.2.2 \
+    --add-host=$${TRAEFIK_HOST}:10.0.2.2 \
+    --replace'
+ExecStart=/usr/bin/podman pod start --pod-id-file %t/freshrss.pod-id
+ExecStop=/usr/bin/podman pod stop --ignore --pod-id-file %t/freshrss.pod-id -t 10
+ExecStopPost=/usr/bin/podman pod rm --ignore -f --pod-id-file %t/freshrss.pod-id
+PIDFile=%t/freshrss.pid
+Type=forking
+
+[Install]
+WantedBy=default.target
