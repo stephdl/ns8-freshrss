@@ -44,6 +44,10 @@ the full text from the website:
 The selector is different for every website. Your browser shows it: right-click the article
 text, choose **Inspect**, and look for the block that holds the whole text.
 
+When the administrator has installed the **Af_Readability** extension, you can skip the
+selector. Turn the extension on in **Settings**, then **Extensions**, click its gear and check
+the feed.
+
 New articles then come in full. For the articles already received, open the feed settings and
 reload the feed.
 

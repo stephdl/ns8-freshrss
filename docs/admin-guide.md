@@ -177,6 +177,66 @@ one, copy its folder into the container, then enable it in FreshRSS as an admini
 runagent -m freshrss1 podman cp ./xExtension-Example freshrss-app:/var/www/FreshRSS/extensions/
 ```
 
+### Full articles with af_readability
+
+[af_readability](https://github.com/Niehztog/freshrss-af-readability) fetches the full text of
+an article from its website, with no CSS selector to write. It finds the main text the way the
+reader view of Firefox does. It needs no other service.
+
+The module does not ship it: the repository has no license, so the image cannot include it.
+Install it by hand on the node.
+
+The project has no tags and no releases. Pin a commit. Take the last one from the
+[commit list](https://github.com/Niehztog/freshrss-af-readability/commits/master), then run as
+root on the node:
+
+```sh
+module=freshrss1
+commit=082472c34368a564ee7efdde29124ff68b021903
+tmp=$(mktemp -d)
+curl -fsSL "https://codeload.github.com/Niehztog/freshrss-af-readability/tar.gz/${commit}" \
+  | tar -xz -C "${tmp}"
+mv "${tmp}/freshrss-af-readability-${commit}" "${tmp}/af_readability"
+runagent -m "${module}" podman exec freshrss-app \
+  rm -rf /var/www/FreshRSS/extensions/af_readability
+tar -C "${tmp}" -cf - af_readability | runagent -m "${module}" podman exec -i freshrss-app \
+  sh -c 'cd /var/www/FreshRSS/extensions && tar -xf - && chown -R root:www-data af_readability && chmod -R go-w af_readability'
+rm -rf "${tmp}"
+```
+
+Then each user enables it:
+
+1. Open **Settings**, then **Extensions**, and turn on **Af_Readability**.
+2. Click its gear and check the feeds or categories to process. Leave out feeds of short
+   posts, such as Mastodon toots or forum messages.
+3. Save.
+
+Only new articles get the full text. To process the articles already there, open the feed
+settings, click **Delete all articles**, then **Update feeds**. Read state and favorites of
+that feed are lost.
+
+#### Update af_readability
+
+Run the same commands with the new commit. They replace the folder, so files removed upstream
+do not stay behind. The list of feeds checked by each user is kept: it is stored in the user
+settings, not in the extension folder.
+
+Read the installed version:
+
+```sh
+runagent -m freshrss1 podman exec freshrss-app \
+  cat /var/www/FreshRSS/extensions/af_readability/metadata.json
+```
+
+To hear about new versions, subscribe in FreshRSS to the commit feed of the project:
+
+```
+https://github.com/Niehztog/freshrss-af-readability/commits/master.atom
+```
+
+The **Extensions** page also lists the version of the official catalog next to the installed
+one.
+
 ## Uninstall
 
 ```sh
