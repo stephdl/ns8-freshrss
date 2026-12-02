@@ -44,6 +44,9 @@ the full text from the website:
 The selector is different for every website. Your browser shows it: right-click the article
 text, choose **Inspect**, and look for the block that holds the whole text.
 
+Your FreshRSS administrator can also install and enable the **Af_Readability** extension. It
+fetches the full text with no selector. Ask them to turn it on for the feed.
+
 New articles then come in full. For the articles already received, open the feed settings and
 reload the feed.
 

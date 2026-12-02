@@ -31,6 +31,9 @@ FreshRSS and Dex share one host name. Dex answers under `/dex`.
 - [Architecture](docs/architecture.md): containers, units, sign-in flow, group refresh,
   configuration files, backup, actions.
 
+To get full articles without a CSS selector for each feed, install the af_readability extension
+by hand: see [Full articles with af_readability](docs/admin-guide.md#full-articles-with-af_readability).
+
 ## Quick start
 
 ```sh
