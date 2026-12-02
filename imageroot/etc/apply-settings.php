@@ -43,8 +43,8 @@ foreach (FreshRSS_user_Controller::listUsers() as $user) {
 			fwrite(STDERR, "FreshRSS user {$user}: {$key}=" . ($value ? 'true' : 'false') . "\n");
 		}
 	}
-	if ($changed) {
-		$conf->save();
+	if ($changed && !$conf->save()) {
+		fail("Cannot save the configuration of the FreshRSS user {$user}");
 	}
 }
 done();

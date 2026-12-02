@@ -338,6 +338,8 @@ def main():
         except (FileNotFoundError, KeyError, IndexError, ValueError):
             pass
         bindpw = read_envfile("secrets/dex.env").get("DEX_LDAP_BINDPW", "")
+        # Disable every user too: the mobile apps do not go through Dex
+        allowed = []
 
     dex_changed |= write_file("secrets/dex.env",
         f"DEX_CLIENT_SECRET={oidc['OIDC_CLIENT_SECRET']}\nDEX_LDAP_BINDPW={bindpw}\n", 0o600)
