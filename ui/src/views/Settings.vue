@@ -181,7 +181,6 @@
           <cv-tile light>
             <h4 class="mg-bottom-md">{{ $t("settings.feeds") }}</h4>
             <NsComboBox
-              :key="refreshComboKey"
               v-model="refreshMinutes"
               :title="$t('settings.refresh_minutes')"
               :label="$t('settings.choose_refresh_minutes')"
@@ -332,7 +331,6 @@ export default {
       adminGroupComboKey: 0,
       // empty until the configuration loads, or the combo box shows the raw value
       refreshMinutes: "",
-      refreshComboKey: 0,
       isApiEnabled: true,
       isSmarthostEnabled: true,
       loading: {
@@ -554,7 +552,6 @@ export default {
       this.isSmarthostEnabled = config.smarthost_enabled;
       // NsComboBox does not refresh its selection when options change
       this.userDomainComboKey++;
-      this.refreshComboKey++;
 
       this.loading.getConfiguration = false;
       this.focusElement("host");
