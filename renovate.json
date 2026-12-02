@@ -2,5 +2,32 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "local>NethServer/.github:ns8-automerge"
+  ],
+  "packageRules": [
+    {
+      "description": "Stay on the MariaDB 12.3 LTS branch, a major upgrade needs a dump and restore",
+      "matchDepNames": [
+        "mariadb"
+      ],
+      "allowedVersions": "/^12\\.3\\./"
+    },
+    {
+      "description": "Keep the Debian image of FreshRSS: the Alpine one has no OpenID Connect module",
+      "matchDepNames": [
+        "freshrss/freshrss"
+      ],
+      "allowedVersions": "/^\\d+\\.\\d+\\.\\d+$/"
+    },
+    {
+      "description": "A FreshRSS major can change the login or the database: review it by hand",
+      "matchDepNames": [
+        "freshrss/freshrss",
+        "ghcr.io/dexidp/dex"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": false
+    }
   ]
 }

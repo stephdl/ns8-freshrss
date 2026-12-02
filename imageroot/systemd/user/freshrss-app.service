@@ -1,0 +1,35 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Podman freshrss-app.service
+BindsTo=freshrss.service
+After=freshrss.service mariadb-app.service dex-app.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+TimeoutStopSec=70
+# The first start installs the database
+TimeoutStartSec=300
+ExecStartPre=/bin/rm -f %t/freshrss-app.pid %t/freshrss-app.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/freshrss-app.pid \
+    --cidfile %t/freshrss-app.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/freshrss.pod-id --replace -d --name freshrss-app \
+    --env-file=./secrets/freshrss.env \
+    --volume freshrss-data:/var/www/FreshRSS/data:z \
+    --volume freshrss-extensions:/var/www/FreshRSS/extensions:z \
+    --volume ./freshrss/ns8.conf:/etc/apache2/conf-enabled/ns8.conf:ro,z \
+    ${FRESHRSS_IMAGE}
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/freshrss-app.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/freshrss-app.ctr-id
+SyslogIdentifier=%u
+PIDFile=%t/freshrss-app.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

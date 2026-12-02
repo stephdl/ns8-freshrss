@@ -1,26 +1,35 @@
 #!/usr/bin/env python3
 
 #
-# Copyright (C) 2022 Nethesis S.r.l.
+# Copyright (C) 2026 Nethesis S.r.l.
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-
-#
-# Read configuration
 #
 
 import os
 import sys
 import json
 import agent
+from agent.ldapproxy import Ldapproxy
 
-# Prepare return variable
-config = {}
+route = agent.get_route(os.environ["MODULE_ID"])
+dex_route = agent.get_route(os.environ["MODULE_ID"] + "-dex")
 
-# Read current configuration from the environment file
-config["host"] = os.getenv("TRAEFIK_HOST","")
-config["http2https"] = os.getenv("TRAEFIK_HTTP2HTTPS") == "True"
-config["lets_encrypt"] = agent.get_route(os.environ['MODULE_ID']).get('lets_encrypt', False)
+# The environment keeps the request even when Let's Encrypt failed. Traefik
+# saves lets_encrypt on the route only once the certificate is obtained.
+def has_certificate(r):
+    return r.get("lets_encrypt") is True and r.get("host") == os.getenv("TRAEFIK_HOST", "")
 
-# Dump the configuration to stdout
-json.dump(config, fp=sys.stdout)
+json.dump({
+    "host": os.getenv("TRAEFIK_HOST", ""),
+    "lets_encrypt": (os.getenv("TRAEFIK_LETS_ENCRYPT") == "True"
+        and has_certificate(route) and has_certificate(dex_route)),
+    "user_domain": os.getenv("USER_DOMAIN", ""),
+    "user_domains_list": sorted(Ldapproxy().get_domains_list()),
+    "access_group": os.getenv("ACCESS_GROUP", ""),
+    "admin_group": os.getenv("ADMIN_GROUP", ""),
+    "api_enabled": os.getenv("FRESHRSS_API_ENABLED", "yes") == "yes",
+    "refresh_minutes": int(os.getenv("FRESHRSS_REFRESH_MINUTES") or 30),
+    # A clone keeps the host name of its source but has no route yet
+    "has_route": bool(route),
+    "smarthost_enabled": agent.get_smarthost_settings(agent.redis_connect(use_replica=True))["enabled"],
+}, fp=sys.stdout)

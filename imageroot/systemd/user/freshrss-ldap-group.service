@@ -1,0 +1,15 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Refresh the FreshRSS access and admin groups from the NS8 user domain
+# No Requisite: a stopped module would log a failed job every 5 minutes.
+# freshrss-apply-config skips FreshRSS when it is not running.
+After=freshrss-app.service
+
+[Service]
+Type=oneshot
+SyslogIdentifier=%N
+ExecStart=runagent freshrss-apply-config

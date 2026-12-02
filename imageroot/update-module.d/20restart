@@ -1,15 +1,18 @@
 #!/bin/bash
 
 #
-# Copyright (C) 2023 Nethesis S.r.l.
+# Copyright (C) 2026 Nethesis S.r.l.
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-# If the control reaches this step, the service can be enabled and started
-
 set -e
-
-# Redirect any output to the journal (stderr)
 exec 1>&2
 
-systemctl --user try-restart kickstart.service
+# Not configured yet
+if [[ -z "${TRAEFIK_HOST}" ]]; then
+    exit 0
+fi
+
+runagent freshrss-apply-config --no-app
+systemctl --user -T try-restart freshrss.service mariadb-app.service dex-app.service freshrss-app.service
+runagent freshrss-apply-config

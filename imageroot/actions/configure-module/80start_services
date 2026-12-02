@@ -1,17 +1,17 @@
 #!/bin/bash
 
 #
-# Copyright (C) 2023 Nethesis S.r.l.
+# Copyright (C) 2026 Nethesis S.r.l.
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-set -e
 
-# Redirect any output to the journal (stderr)
+set -e
 exec 1>&2
 
-# If the control reaches this step, the service can be enabled and started
+systemctl --user enable freshrss.service freshrss-ldap-group.timer
+# Name every unit: restarting the pod alone returns before its containers are up
+systemctl --user restart freshrss.service mariadb-app.service dex-app.service freshrss-app.service
+systemctl --user start freshrss-ldap-group.timer
 
-touch smarthost.env
-
-systemctl --user enable kickstart.service
-systemctl --user restart kickstart.service
+# FreshRSS installs its database at the first start, then takes the NS8 settings
+runagent freshrss-apply-config

@@ -1,21 +1,59 @@
 #!/bin/bash
 
 #
-# Copyright (C) 2022 Nethesis S.r.l.
+# Copyright (C) 2026 Nethesis S.r.l.
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-set -e
+set -e -o pipefail
 
-if ! systemctl --user -q is-active kickstart.service; then
+DUMP_OPTIONS="--databases freshrss \
+    --default-character-set=utf8mb4 \
+    --skip-dump-date \
+    --single-transaction \
+    --quick \
+    --routines \
+    --add-drop-table"
+
+if systemctl --user -q is-active mariadb-app.service; then
+    # MYSQL_PWD keeps the password out of the process list
+    podman exec mariadb-app sh -c "MYSQL_PWD=\"\$MARIADB_ROOT_PASSWORD\" exec mariadb-dump -uroot ${DUMP_OPTIONS}" > freshrss.sql
     exit 0
 fi
 
-podman exec mariadb-app mysqldump \
-        --databases kickstart \
-        --default-character-set=utf8mb4 \
-        --skip-dump-date \
-        --ignore-table=mysql.event \
-        --single-transaction \
-        --quick \
-        --add-drop-table  > kickstart.sql
+# Never started: there is no database to save
+if ! podman volume exists mysql-data; then
+    exit 0
+fi
+
+# The module is stopped: without a dump the snapshot could not be restored.
+# Start a private server on the volume, with no network, just for the dump.
+podman run --rm --network=none --replace --name=dump_db \
+    --volume mysql-data:/var/lib/mysql/:z \
+    --env-file=secrets/mariadb.env \
+    --entrypoint /bin/sh \
+    "${MARIADB_IMAGE}" -c "
+        export MYSQL_PWD=\"\$MARIADB_ROOT_PASSWORD\"
+        if [ ! -d /var/lib/mysql/mysql ]; then
+            echo 'The database was never initialized' >&2
+            exit 0
+        fi
+        mariadbd --user=mysql --skip-networking --socket=/tmp/dump.sock >/dev/null 2>&1 &
+        server=\$!
+        # A broken datadir stops the server at once: do not wait forever
+        tries=120
+        # Only the dump may go to stdout: it is the content of freshrss.sql
+        until mariadb-admin --socket=/tmp/dump.sock -uroot ping --silent >/dev/null 2>&1; do
+            if ! kill -0 \$server 2>/dev/null || [ \$tries -eq 0 ]; then
+                echo 'The private MariaDB server did not start' >&2
+                exit 1
+            fi
+            tries=\$((tries - 1))
+            sleep 1
+        done
+        mariadb-dump --socket=/tmp/dump.sock -uroot ${DUMP_OPTIONS}
+        status=\$?
+        kill \$server
+        wait \$server
+        exit \$status
+    " > freshrss.sql

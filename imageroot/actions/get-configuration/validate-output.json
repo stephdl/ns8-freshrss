@@ -1,36 +1,84 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
-    "title": "Get kickstart settings",
-    "$id": "http://nethserver.org/json-schema/task/input/kickstart/get-configuration",
-    "description": "Get kickstart settings",
+    "title": "Get FreshRSS configuration",
+    "$id": "http://nethserver.org/json-schema/task/output/freshrss/get-configuration",
+    "description": "Get FreshRSS configuration",
     "examples": [
         {
-            "host": "kickstart.domain.org",
-            "http2https": true,
-            "lets_encrypt": true
+            "host": "rss.example.org",
+            "lets_encrypt": true,
+            "user_domain": "example.org",
+            "access_group": "",
+            "admin_group": "rss-admins",
+            "api_enabled": true,
+            "refresh_minutes": 30,
+            "user_domains_list": [
+                "example.org"
+            ],
+            "has_route": true,
+            "smarthost_enabled": true
         }
     ],
     "type": "object",
     "required": [
         "host",
-        "http2https",
-        "lets_encrypt"
+        "lets_encrypt",
+        "user_domain",
+        "access_group",
+        "admin_group",
+        "api_enabled",
+        "refresh_minutes",
+        "user_domains_list",
+        "has_route",
+        "smarthost_enabled"
     ],
     "properties": {
         "host": {
             "type": "string",
-            "description": "Host name for the application, like 'kickstart.domain.org'",
-            "format": "idn-hostname"
+            "description": "Host name of FreshRSS, like rss.example.org"
         },
         "lets_encrypt": {
             "type": "boolean",
-            "title": "Let's Encrypt certificate",
-            "description": "Request a valid Let's Encrypt certificate."
+            "description": "Request a Let's Encrypt certificate"
         },
-        "http2https": {
+        "user_domain": {
+            "type": "string",
+            "description": "NS8 user domain used to sign in"
+        },
+        "access_group": {
+            "type": "string",
+            "description": "Only members of this group can sign in. Empty means every user of the domain"
+        },
+        "admin_group": {
+            "type": "string",
+            "description": "Members of this group are FreshRSS administrators. Empty means no administrator"
+        },
+        "api_enabled": {
             "type": "boolean",
-            "title": "HTTP to HTTPS redirection",
-            "description": "Redirect all the HTTP requests to HTTPS"
+            "description": "Allow mobile apps through the Google Reader and Fever APIs, with an API password set by each user"
+        },
+        "refresh_minutes": {
+            "type": "integer",
+            "description": "Minutes between two refreshes of the feeds",
+            "enum": [
+                15,
+                30,
+                60
+            ]
+        },
+        "user_domains_list": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            }
+        },
+        "has_route": {
+            "type": "boolean",
+            "description": "False for a clone that still has the host name of its source"
+        },
+        "smarthost_enabled": {
+            "type": "boolean",
+            "description": "The cluster smarthost is enabled, FreshRSS sends email through it"
         }
     }
 }
