@@ -1,80 +1,78 @@
 # ns8-freshrss
 
-[FreshRSS](https://freshrss.org) for NethServer 8: a self-hosted RSS and Atom feed reader.
+[FreshRSS](https://freshrss.org) for [NethServer 8](https://github.com/NethServer/ns8-core).
+FreshRSS is a self-hosted RSS and Atom feed reader. Mobile and desktop apps connect through the
+Google Reader and Fever APIs.
 
-People sign in with their account of an NS8 user domain (OpenLDAP or Active Directory). There is no local password: the module runs [Dex](https://dexidp.io), an OpenID Connect provider wired to the user domain, and FreshRSS trusts it.
+People sign in with their NS8 user domain account, OpenLDAP or Active Directory. FreshRSS has
+no local password: the module runs [Dex](https://dexidp.io), an OpenID Connect provider wired
+to the user domain, and FreshRSS trusts it.
 
-## Install
+```mermaid
+flowchart LR
+    B[Browser or app] -- "https://host/" --> T["Traefik :443"]
+    subgraph NS8["NS8 node"]
+        T --> F["freshrss-app<br/>FreshRSS + mod_auth_openidc"]
+        T -- "/dex" --> D["dex-app<br/>OpenID Connect"]
+        F -- "OIDC" --> D
+        F --> M[("mariadb-app<br/>feeds and articles")]
+        D -- "LDAP" --> L["ldapproxy<br/>user domain"]
+    end
+```
 
-    add-module ghcr.io/stephdl/freshrss:latest 1
+FreshRSS and Dex share one host name. Dex answers under `/dex`.
 
-The output gives the instance name, for example `freshrss1`.
+## Documentation
 
-## Configure
+- [Admin guide](docs/admin-guide.md): install, configure, groups, administrators, mobile apps,
+  email, backup and restore, troubleshooting.
+- [User guide](docs/user-guide.md): for the people who read their feeds. Sign in, add feeds,
+  read full articles, mobile apps.
+- [Architecture](docs/architecture.md): containers, units, sign-in flow, group refresh,
+  configuration files, backup, actions.
 
-    api-cli run module/freshrss1/configure-module --data - <<EOF
-    {
-      "host": "rss.example.org",
-      "lets_encrypt": true,
-      "user_domain": "example.org",
-      "access_group": "",
-      "admin_group": "rss-admins",
-      "api_enabled": true,
-      "refresh_minutes": 30
-    }
-    EOF
+## Quick start
 
-- `host`: host name of FreshRSS. Dex answers on the same host, under `/dex`.
-- `lets_encrypt`: request a Let's Encrypt certificate.
-- `user_domain`: the NS8 user domain people sign in with. Required.
-- `access_group`: only members of this group can sign in. Empty means every user of the domain.
-- `admin_group`: members of this group are FreshRSS administrators. Empty means no administrator.
-- `api_enabled`: allow mobile and desktop apps through the Google Reader and Fever APIs.
-- `refresh_minutes`: minutes between two refreshes of the feeds: 15, 30 or 60.
+```sh
+add-module ghcr.io/stephdl/freshrss:latest 1
+```
 
-Validation errors: `domain_already_used_in_traefik`, `user_domain_not_found`.
+The articles can go on an additional disk of the node, chosen at install: see the
+[Admin guide](docs/admin-guide.md#additional-disk).
 
-The FreshRSS account is created at the first sign-in. Its name is the login name in the user domain.
+The command prints the instance name, for example `freshrss1`. Create a DNS record for the host
+name first, then fill in the Settings page, or:
 
-## Groups
+```sh
+api-cli run module/freshrss1/configure-module --data '{"host": "rss.example.org", "lets_encrypt": true, "user_domain": "example.org", "access_group": "", "admin_group": "rss-admins", "api_enabled": true, "refresh_minutes": 30}'
+```
 
-OpenLDAP has no `memberOf`, so the module reads the members of the groups and writes them in the Dex configuration and in FreshRSS. A timer does it again every 5 minutes: a change in a group takes up to 5 minutes to apply.
+The FreshRSS account of a user is created at the first sign-in. Its name is the login name in
+the user domain.
 
-- A missing or empty access group lets nobody in.
-- A user who leaves the access group, or the user domain, is disabled in FreshRSS at the next refresh: the open session and the mobile apps stop working. The account and its feeds are kept, and come back with the user.
-- A user removed from the admin group loses the admin rights. A user added to it gets them at the next refresh. A new member who signs in for the first time waits for the next refresh too.
-- A missing admin group keeps the current administrators: it is often a typo or a renamed group.
-- When the user domain cannot be reached, nothing changes: the last known members are kept, for access and for administrators.
+## Known limits
 
-## Mobile apps
-
-Apps cannot use the domain sign-in. Each user opens Settings, then Profile, in FreshRSS and sets an API password. The apps use the login name and this API password, with the Google Reader API at `https://<host>/api/greader.php` or the Fever API at `https://<host>/api/fever.php`.
-
-## Email
-
-FreshRSS sends email through the cluster smarthost when it is enabled, from `noreply@<host>`. The settings follow the smarthost, with no field in the module. FreshRSS uses email only to validate an address, which is turned off: in practice it sends nothing.
-
-## Backup and restore
-
-The backup holds the MariaDB dump, the `freshrss-data` and `freshrss-extensions` volumes and the secrets. The Dex sessions and signing keys are not saved: people sign in again after a restore.
-
-A restore or a move keeps the settings. When the user domain does not exist on the target cluster, the instance stays stopped: choose a user domain in Settings.
-
-A clone keeps the host name of its source and has no web route. Set a new host name in Settings.
-
-## Volumes
-
-`mysql-data` can be placed on an additional disk at install time: it holds the articles of every user.
-
-## Uninstall
-
-    remove-module --no-preserve freshrss1
+- A group change takes up to 5 minutes to apply. A timer reads the groups again every 5
+  minutes.
+- FreshRSS accepts only letters, digits and `_ . @ -` in an account name, up to 39 characters.
+  A login name with other characters cannot get a FreshRSS account.
+- Dex needs the `displayName` attribute. The built-in `Administrator` account of a Samba domain
+  has none and cannot sign in. Use a regular account.
+- Apps cannot use the domain sign-in. Each user sets an API password in FreshRSS.
+- The Dex sessions are not in the backup. People sign in again after a restore.
 
 ## Testing
 
-Test the module with `test-module.sh`, which runs the Robot Framework tests in `tests/` against a real NS8 node:
+The Robot Framework tests in [tests/](tests/) run in CI on a fresh NS8 node with an OpenLDAP
+user domain. They cover the install, the sign-in, the access and admin groups, a client that
+forges the user header, the mobile API, backup and restore, then the removal. Active Directory
+and Let's Encrypt are not covered in CI.
 
-    ./test-module.sh <NODE_ADDR> ghcr.io/stephdl/freshrss:latest
+Run the suite against your own node with:
+
+```sh
+./test-module.sh <NODE_ADDR> ghcr.io/stephdl/freshrss:latest
+```
 
 ## UI translation
 
