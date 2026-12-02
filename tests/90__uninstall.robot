@@ -22,3 +22,7 @@ Check if the routes are removed
 Remove the user domain
     Remove LDAP user domain
 
+Remove the forge
+    Skip If    '${SCENARIO}' != 'update'    only the update scenario adds it
+    Run task    cluster/remove-repository    {"name":"stephdl"}
+
