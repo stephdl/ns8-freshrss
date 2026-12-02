@@ -69,3 +69,48 @@ Module environment
 OIDC secret checksum
     ${out} =    Execute Command    runagent -m ${module_id} sha256sum secrets/oidc.env
     RETURN    ${out.split()}[0]
+
+Add a feed
+    [Documentation]    Store a subscription in the database. Its URL never resolves: nothing is fetched.
+    [Arguments]    ${user}    ${name}
+    ${opml} =    Set Variable    <?xml version="1.0"?><opml version="2.0"><head><title>robot</title></head><body><outline text="${name}" type="rss" xmlUrl="https://${name}.invalid/feed.xml"/></body></opml>
+    ${rc} =    Execute Command
+    ...    printf '%s' '${opml}' | runagent -m ${module_id} podman exec -i -u www-data freshrss-app sh -c 'cat > /tmp/robot.opml && php cli/import-for-user.php --user ${user} --filename /tmp/robot.opml'
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+
+Feed count
+    [Arguments]    ${user}
+    ${out} =    Execute Command    runagent -m ${module_id} podman exec -u www-data freshrss-app php cli/user-info.php --user ${user} --json
+    ${info} =    Evaluate    json.loads($out)[0]    modules=json
+    RETURN    ${info}[feeds]
+
+Volume path
+    [Arguments]    ${volume}
+    # A volume on an additional disk keeps its data at the device path
+    ${device} =    Execute Command    runagent -m ${module_id} podman volume inspect --format '{{index .Options "device"}}' ${volume}
+    ${out} =    Execute Command    runagent -m ${module_id} podman volume inspect --format '{{.Mountpoint}}' ${volume}
+    IF    $device.strip()
+        RETURN    ${device.strip()}
+    END
+    RETURN    ${out.strip()}
+
+Write marker
+    [Arguments]    ${volume}    ${text}
+    ${path} =    Volume path    ${volume}
+    ${rc} =    Execute Command    runagent -m ${module_id} podman unshare sh -c 'echo ${text} > ${path}/robot-marker'
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+
+Read marker
+    [Arguments]    ${volume}
+    ${path} =    Volume path    ${volume}
+    ${out} =    Execute Command    runagent -m ${module_id} podman unshare cat ${path}/robot-marker
+    RETURN    ${out}
+
+Run the backup
+    Run task    cluster/run-backup    {"id":${backup_id}}
+    ${snapshots} =    Run task    cluster/read-backup-snapshots
+    ...    {"repository":"${repository}","path":"freshrss/${module_uuid}"}
+    Should Not Be Empty    ${snapshots}
+    RETURN    ${snapshots}
