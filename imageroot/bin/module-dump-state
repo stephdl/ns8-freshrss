@@ -21,6 +21,11 @@ if systemctl --user -q is-active mariadb-app.service; then
     exit 0
 fi
 
+# Never started: there is no database to save
+if ! podman volume exists mysql-data; then
+    exit 0
+fi
+
 # The module is stopped: without a dump the snapshot could not be restored.
 # Start a private server on the volume, with no network, just for the dump.
 podman run --rm --network=none --replace --name=dump_db \
@@ -29,9 +34,22 @@ podman run --rm --network=none --replace --name=dump_db \
     --entrypoint /bin/sh \
     "${MARIADB_IMAGE}" -c "
         export MYSQL_PWD=\"\$MARIADB_ROOT_PASSWORD\"
+        if [ ! -d /var/lib/mysql/mysql ]; then
+            echo 'The database was never initialized' >&2
+            exit 0
+        fi
         mariadbd --user=mysql --skip-networking --socket=/tmp/dump.sock >/dev/null 2>&1 &
         server=\$!
-        until mariadb-admin --socket=/tmp/dump.sock -uroot ping --silent 2>/dev/null; do sleep 1; done
+        # A broken datadir stops the server at once: do not wait forever
+        tries=120
+        until mariadb-admin --socket=/tmp/dump.sock -uroot ping --silent 2>/dev/null; do
+            if ! kill -0 \$server 2>/dev/null || [ \$tries -eq 0 ]; then
+                echo 'The private MariaDB server did not start' >&2
+                exit 1
+            fi
+            tries=\$((tries - 1))
+            sleep 1
+        done
         mariadb-dump --socket=/tmp/dump.sock -uroot ${DUMP_OPTIONS}
         status=\$?
         kill \$server

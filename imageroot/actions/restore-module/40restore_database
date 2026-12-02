@@ -8,6 +8,12 @@
 set -e -o pipefail
 exec 1>&2 # Redirect any output to the journal (stderr)
 
+# A backup of a module that never started has no dump
+if [[ ! -s freshrss.sql ]]; then
+    echo "No database dump in the backup, nothing to restore"
+    exit 0
+fi
+
 mkdir -vp initdb.d
 mv -v freshrss.sql initdb.d
 # The MariaDB entrypoint sources this script after loading the dump: stop the temporary server and exit
