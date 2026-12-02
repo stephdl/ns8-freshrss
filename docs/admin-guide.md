@@ -184,7 +184,7 @@ an article from its website, with no CSS selector to write. It finds the main te
 reader view of Firefox does. It needs no other service.
 
 The module does not ship it: the repository has no license, so the image cannot include it.
-Install it by hand on the node.
+FreshRSS cannot upload an extension from its web interface. Install it by hand on the node.
 
 The project has no tags and no releases. Pin a commit. Take the last one from the
 [commit list](https://github.com/Niehztog/freshrss-af-readability/commits/master), then run as
@@ -204,7 +204,8 @@ tar -C "${tmp}" -cf - af_readability | runagent -m "${module}" podman exec -i fr
 rm -rf "${tmp}"
 ```
 
-Then each user enables it:
+Then enable it in FreshRSS. You must be a FreshRSS administrator, a member of the admin group
+set in the module Settings:
 
 1. Open **Settings**, then **Extensions**, and turn on **Af_Readability**.
 2. Click its gear and check the feeds or categories to process. Leave out feeds of short
