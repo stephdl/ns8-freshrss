@@ -8,6 +8,9 @@ Resource    ldap_providers.resource
 # to Traefik on 127.0.0.1, which serves a self-signed certificate.
 ${TEST_HOST}    freshrss.ns8-ci.test
 ${CURL}    curl -s -k --max-time 20 --resolve ${TEST_HOST}:443:127.0.0.1
+${SCENARIO}    install
+# The update scenario installs the release published in this forge
+${FORGE_URL}    https://forge.de-labrusse.fr/ns8/updates/
 
 *** Keywords ***
 Configure freshrss
