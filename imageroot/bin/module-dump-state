@@ -42,7 +42,8 @@ podman run --rm --network=none --replace --name=dump_db \
         server=\$!
         # A broken datadir stops the server at once: do not wait forever
         tries=120
-        until mariadb-admin --socket=/tmp/dump.sock -uroot ping --silent 2>/dev/null; do
+        # Only the dump may go to stdout: it is the content of freshrss.sql
+        until mariadb-admin --socket=/tmp/dump.sock -uroot ping --silent >/dev/null 2>&1; do
             if ! kill -0 \$server 2>/dev/null || [ \$tries -eq 0 ]; then
                 echo 'The private MariaDB server did not start' >&2
                 exit 1
