@@ -103,6 +103,18 @@ def domain_users(conn, domain_name, domain):
         return None
 
 
+def domain_emails(conn, domain_name, domain):
+    """Email of every visible user who has one, keyed by lowercase login name, None on error."""
+    user_class, login_attr = user_classes(domain)
+    hidden = Ldapproxy().get_ldap_users_search_filter_clause(domain_name)
+    try:
+        conn.search(domain["base_dn"], f"(&{user_class}{hidden}(mail=*))", attributes=[login_attr, "mail"])
+        return {str(e[login_attr]).lower(): str(e["mail"].values[0]) for e in conn.entries}
+    except Exception as ex:
+        print(agent.SD_WARNING + f"Cannot read the emails of {domain_name}: {ex}", file=sys.stderr)
+        return None
+
+
 def group_members(conn, domain, group):
     """Login names of the group members, MISSING if the group does not exist, None on error."""
     egroup = escape_filter_chars(group)
@@ -300,6 +312,7 @@ def main():
     # None means "unknown, keep what FreshRSS has"
     admins = None
     allowed = None
+    emails = None
     if domain:
         conn = connect(domain)
         access_group = env.get("ACCESS_GROUP", "")
@@ -322,6 +335,7 @@ def main():
         else:
             admins = []
         if conn:
+            emails = domain_emails(conn, domain_name, domain)
             conn.unbind()
         write_file(clause_path, f"{access_group}\n{clause}\n")
         dex_changed = write_file(dex_path, json.dumps(dex_config(env, domain_name, domain, clause), indent=2) + "\n")
@@ -378,6 +392,7 @@ def main():
         "admins": admins,
         # Disabled users lose their session and the API: Dex only checks at sign-in
         "allowed": allowed,
+        "emails": emails,
     })
 
 

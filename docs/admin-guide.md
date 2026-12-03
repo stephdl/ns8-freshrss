@@ -137,6 +137,10 @@ relay in **Settings**, **Email notifications**.
 FreshRSS uses email only to validate an address, and this check is turned off. In practice it
 sends nothing.
 
+The email of a FreshRSS user comes from the email of the account in the user domain. Set it in
+**Domains and users**. The module copies it every 5 minutes and at each configuration change. A
+user without an email in the domain keeps the address typed in the FreshRSS profile.
+
 ## Backup, restore, clone and move
 
 The backup holds:

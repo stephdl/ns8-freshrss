@@ -16,6 +16,13 @@ Check if another domain user signs in without admin rights
     ${users} =    FreshRSS users
     Should Contain    ${users}    u2
 
+Check if the directory email reaches FreshRSS
+    Apply the groups now
+    ${email} =    User email    u1
+    Should Be Equal    ${email}    u1@${user_domain}
+    ${email} =    User email    u2
+    Should Be Empty    ${email}
+
 Check if a wrong password is refused
     Sign in should give    u1    refused    pass=wrong-password
 

@@ -43,6 +43,13 @@ foreach (FreshRSS_user_Controller::listUsers() as $user) {
 			fwrite(STDERR, "FreshRSS user {$user}: {$key}=" . ($value ? 'true' : 'false') . "\n");
 		}
 	}
+	// No email in the directory: keep the one the user may have typed in FreshRSS
+	$email = $settings['emails'][strtolower($user)] ?? null;
+	if ($email !== null && $conf->mail_login !== $email) {
+		$conf->mail_login = $email;
+		$changed = true;
+		fwrite(STDERR, "FreshRSS user {$user}: mail_login={$email}\n");
+	}
 	if ($changed && !$conf->save()) {
 		fail("Cannot save the configuration of the FreshRSS user {$user}");
 	}

@@ -114,7 +114,7 @@ All paths are relative to the state directory of the instance.
 | `freshrss/ns8.conf` | `freshrss-apply-config` | Apache settings for the headers and the TLS check |
 
 `secrets/freshrss.env` holds `FRESHRSS_INSTALL`, read only at the first start. Later changes go
-through `apply-settings.php`: base URL, API, default user, email relay, user flags.
+through `apply-settings.php`: base URL, API, default user, email relay, user flags and the email of each user.
 
 ## Let's Encrypt state
 

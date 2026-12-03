@@ -64,6 +64,12 @@ FreshRSS users
     ${out} =    Execute Command    runagent -m ${module_id} podman exec -u www-data freshrss-app php cli/list-users.php
     RETURN    ${out}
 
+User email
+    [Arguments]    ${user}
+    ${out} =    Execute Command    runagent -m ${module_id} podman exec -u www-data freshrss-app php cli/user-info.php --user ${user} --json
+    ${info} =    Evaluate    json.loads($out)[0]    modules=json
+    RETURN    ${info}[mail_login]
+
 Module environment
     [Arguments]    ${name}
     ${out} =    Execute Command    runagent -m ${module_id} printenv ${name}
