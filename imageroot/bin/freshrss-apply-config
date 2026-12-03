@@ -91,13 +91,24 @@ def user_classes(domain):
     return "(&(objectClass=user)(objectCategory=person))", "sAMAccountName"
 
 
+def search_users(conn, domain, query, attributes):
+    """Attributes of every matching entry, in pages to pass the AD limit of 1000 results."""
+    found = conn.extend.standard.paged_search(domain["base_dn"], query, attributes=attributes,
+                                              paged_size=500, generator=False)
+    return [r["attributes"] for r in found if r["type"] == "searchResEntry"]
+
+
+def first(value):
+    return value[0] if isinstance(value, list) else value
+
+
 def domain_users(conn, domain_name, domain):
     """Login names of every visible user of the domain, None on error."""
     user_class, login_attr = user_classes(domain)
     hidden = Ldapproxy().get_ldap_users_search_filter_clause(domain_name)
     try:
-        conn.search(domain["base_dn"], f"(&{user_class}{hidden})", attributes=[login_attr])
-        return sorted(str(e[login_attr]) for e in conn.entries)
+        users = search_users(conn, domain, f"(&{user_class}{hidden})", [login_attr])
+        return sorted(str(first(u[login_attr])) for u in users)
     except Exception as ex:
         print(agent.SD_WARNING + f"Cannot list the users of {domain_name}: {ex}", file=sys.stderr)
         return None
@@ -108,8 +119,8 @@ def domain_emails(conn, domain_name, domain):
     user_class, login_attr = user_classes(domain)
     hidden = Ldapproxy().get_ldap_users_search_filter_clause(domain_name)
     try:
-        conn.search(domain["base_dn"], f"(&{user_class}{hidden}(mail=*))", attributes=[login_attr, "mail"])
-        return {str(e[login_attr]).lower(): str(e["mail"].values[0]) for e in conn.entries}
+        users = search_users(conn, domain, f"(&{user_class}{hidden}(mail=*))", [login_attr, "mail"])
+        return {str(first(u[login_attr])).lower(): str(first(u["mail"])) for u in users}
     except Exception as ex:
         print(agent.SD_WARNING + f"Cannot read the emails of {domain_name}: {ex}", file=sys.stderr)
         return None

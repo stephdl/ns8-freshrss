@@ -43,9 +43,9 @@ foreach (FreshRSS_user_Controller::listUsers() as $user) {
 			fwrite(STDERR, "FreshRSS user {$user}: {$key}=" . ($value ? 'true' : 'false') . "\n");
 		}
 	}
-	// No email in the directory: keep the one the user may have typed in FreshRSS
-	$email = $settings['emails'][strtolower($user)] ?? null;
-	if ($email !== null && $conf->mail_login !== $email) {
+	// No valid email in the directory: keep the one already in FreshRSS
+	$email = trim($settings['emails'][strtolower($user)] ?? '');
+	if (filter_var($email, FILTER_VALIDATE_EMAIL) !== false && $conf->mail_login !== $email) {
 		$conf->mail_login = $email;
 		$changed = true;
 		fwrite(STDERR, "FreshRSS user {$user}: mail_login={$email}\n");
