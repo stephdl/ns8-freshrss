@@ -462,7 +462,10 @@ export default {
       if (!this.status || !this.status.services) {
         return [];
       }
-      return this.status.services.filter((service) => service.failed);
+      // a cleanly stopped service is not failed, but it is not running either
+      return this.status.services.filter(
+        (service) => service.failed || !service.active
+      );
     },
   },
   beforeRouteEnter(to, from, next) {
