@@ -170,7 +170,7 @@ def dex_config(env, domain_name, domain, clause):
             "id": CONNECTOR_ID,
             "name": domain_name,
             "config": {
-                "host": f"accountprovider:{domain['port']}",
+                "host": f"cluster-localnode:{domain['port']}",
                 # ldapproxy listens on the node loopback only
                 "insecureNoSSL": True,
                 "bindDN": domain["bind_dn"],
@@ -209,8 +209,11 @@ def freshrss_env(env, oidc, db_password):
     values = {
         "LISTEN": "0.0.0.0:8080",
         "CRON_MIN": f"*/{minutes}",
-        # Traefik reaches the pod through the gateway
-        "TRUSTED_PROXY": "10.0.2.2",
+        # Traefik reaches the pod through a port published on the node loopback,
+        # and the pod sees it coming from the node main IP, which can change.
+        # Only local processes can reach that port, so trust any IPv4 source.
+        # Apache rejects 0.0.0.0/0, hence the two halves.
+        "TRUSTED_PROXY": "0.0.0.0/1 128.0.0.0/1",
         "OIDC_ENABLED": "1",
         "OIDC_PROVIDER_METADATA_URL": f"https://{host}/dex/.well-known/openid-configuration",
         "OIDC_CLIENT_ID": "freshrss",
@@ -234,8 +237,8 @@ def smtp_settings(host):
     smtp = agent.get_smarthost_settings(rdb)
     if not smtp["enabled"] or not smtp["host"]:
         return None
-    # From inside the pod, 10.0.2.2 is the node loopback
-    smtp_host = "10.0.2.2" if smtp["host"] in ("127.0.0.1", "localhost") else smtp["host"]
+    # From inside the pod, the node loopback is reached at cluster-localnode
+    smtp_host = "cluster-localnode" if smtp["host"] in ("127.0.0.1", "localhost") else smtp["host"]
     secure = {"tls": "ssl", "starttls": "tls"}.get(smtp["encrypt_smtp"], "")
     return {
         "hostname": host,

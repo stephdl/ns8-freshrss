@@ -17,21 +17,19 @@ WorkingDirectory=%S/state
 Restart=always
 TimeoutStopSec=70
 ExecStartPre=/bin/rm -f %t/freshrss.pid %t/freshrss.pod-id
-# --map-gw makes the gateway 10.0.2.2 lead to the node loopback, where
-# ldapproxy, the smarthost and Traefik listen. FreshRSS calls Dex through its
-# public URL, so the host name must reach Traefik. Do not set --hostname: it
-# would map TRAEFIK_HOST to the pod address.
+# Node services (ldapproxy, smarthost) are reached at cluster-localnode, no
+# option needed. FreshRSS calls Dex through its public URL: host-gateway
+# leads TRAEFIK_HOST to Traefik. Do not set --hostname: it would map
+# TRAEFIK_HOST to the pod address.
 # TCP_PORTS is split here and never stored: the core gives a clone or a
 # restore new ports.
 ExecStartPre=/bin/bash -c 'IFS=, read -r app dex <<<"$$TCP_PORTS"; \
     exec /usr/bin/podman pod create --infra-conmon-pidfile %t/freshrss.pid \
     --pod-id-file %t/freshrss.pod-id \
     --name freshrss \
-    --network=pasta:-a,10.0.2.100,-n,24,-g,10.0.2.2,--map-gw \
     --publish 127.0.0.1:$$app:8080 \
     --publish 127.0.0.1:$$dex:5556 \
-    --add-host=accountprovider:10.0.2.2 \
-    --add-host=$${TRAEFIK_HOST}:10.0.2.2 \
+    --add-host=$${TRAEFIK_HOST}:host-gateway \
     --replace'
 ExecStart=/usr/bin/podman pod start --pod-id-file %t/freshrss.pod-id
 ExecStop=/usr/bin/podman pod stop --ignore --pod-id-file %t/freshrss.pod-id -t 10
