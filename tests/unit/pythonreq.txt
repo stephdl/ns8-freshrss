@@ -1,0 +1,3 @@
+pytest==9.1.1
+# Version of the NS8 core 3.24.0, the min-core of the module
+ldap3==2.9.1
