@@ -77,6 +77,13 @@ Run the suite against your own node with:
 ./test-module.sh <NODE_ADDR> ghcr.io/stephdl/freshrss:latest
 ```
 
+The unit tests of `freshrss-apply-config` need only podman. They run on Python 3.11 and 3.13,
+the versions of the NS8 core, and CI runs them before it builds the images:
+
+```sh
+tests/unit/run.sh
+```
+
 ## UI translation
 
 Translated with [Weblate](https://hosted.weblate.org/projects/ns8/).
