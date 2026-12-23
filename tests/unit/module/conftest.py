@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
+import fcntl
+import json
 import importlib.machinery
 import importlib.util
 import os
@@ -11,6 +13,7 @@ import re
 import socket
 import subprocess
 import sys
+import types
 import urllib.request
 
 import ldap3
@@ -159,3 +162,142 @@ class Directory:
 def make_directory():
     """Build a fake directory of the given schema, with its users and groups."""
     return Directory
+
+
+DOMAIN_NAME = "example.org"
+
+
+class Harness:
+    """Runs main() of the script with a fake directory, fake commands and a fake FreshRSS."""
+
+    def __init__(self, fa, monkeypatch, tmp_path, make_directory):
+        self.fa = fa
+        self.monkeypatch = monkeypatch
+        self.root = tmp_path
+        self.make_directory = make_directory
+        self.schema = "rfc2307"
+        self.users = ["alice", "bob", "carol"]
+        self.groups = {"readers": {"members": ["alice", "bob"]}, "admins": {"members": ["alice"]}}
+        self.hidden_clause = ""
+        self.domain_exists = True
+        self.directory_up = True
+        # Number of the directory search from which it fails, None for never
+        self.fail_at = None
+        self.app_active = True
+        self.app_ready = True
+        # What the core returns for cluster/smarthost, None for a node without one
+        self.smarthost = None
+        self.directory = None
+        self.calls = []
+        self.settings = []
+        self.set_env(USER_DOMAIN=DOMAIN_NAME, TRAEFIK_HOST="rss.example.org", TCP_PORTS="20005,20006",
+                     AGENT_INSTALL_DIR=str(tmp_path / "install"), TRAEFIK_LETS_ENCRYPT="True")
+        (tmp_path / "secrets").mkdir()
+        (tmp_path / "secrets/oidc.env").write_text("OIDC_CLIENT_SECRET=oidc-secret\nOIDC_CLIENT_CRYPTO_KEY=crypto-key\n")
+        (tmp_path / "secrets/mariadb.env").write_text("MARIADB_ROOT_PASSWORD=root-pw\nMARIADB_PASSWORD=db-pass\n")
+        self.install()
+
+    def set_env(self, **values):
+        for key, value in values.items():
+            self.monkeypatch.setenv(key, value)
+
+    def unset_env(self, *names):
+        for name in names:
+            self.monkeypatch.delenv(name, raising=False)
+
+    def domain(self):
+        return {"schema": self.schema, "base_dn": BASE, "host": "127.0.0.1", "port": "20001",
+                "bind_dn": BIND_DN, "bind_password": BIND_PASSWORD}
+
+    def install(self):
+        fa, mp, calls = self.fa, self.monkeypatch, self.calls
+        harness = self
+
+        class Proxy:
+            def get_domain(self, name):
+                calls.append(("get_domain", name))
+                return harness.domain() if harness.domain_exists else None
+
+            def get_ldap_users_search_filter_clause(self, name):
+                return harness.hidden_clause
+
+        def connect(domain):
+            calls.append(("connect", domain["host"]))
+            if not harness.directory_up:
+                return None
+            harness.directory = harness.make_directory(harness.schema, harness.users, harness.groups)
+            harness.directory.fail_at = harness.fail_at
+            return harness.directory.conn
+
+        def run_helper(*args, **kwargs):
+            calls.append(("helper", args))
+            return types.SimpleNamespace(check_returncode=lambda: None)
+
+        def run(args, **kwargs):
+            if list(args) != ["systemctl", "--user", "-q", "is-active", "freshrss-app.service"]:
+                pytest.fail(f"command not faked by this test: {args}")
+            calls.append(("is-active",))
+            return types.SimpleNamespace(returncode=0 if harness.app_active else 3)
+
+        def wait(port):
+            calls.append(("wait", port))
+            return harness.app_ready
+
+        def assert_exp(exp, message="Assertion failed"):
+            # Like the core: SystemExit, which `except Exception` does not catch
+            if not exp:
+                raise SystemExit(2)
+
+        def flock(fp, operation):
+            # What the state directory holds at the moment the lock is taken
+            calls.append(("flock", operation, sorted(os.listdir("."))))
+
+        def get_smarthost(rdb):
+            if harness.smarthost is None:
+                return {"port": 587, "host": "", "username": "", "password": "", "enabled": False,
+                        "encrypt_smtp": "starttls", "tls_verify": True}
+            return harness.smarthost
+
+        mp.setattr(fa, "Ldapproxy", Proxy)
+        mp.setattr(fa, "connect", connect)
+        mp.setattr(fa, "wait_for_freshrss", wait)
+        mp.setattr(fa, "apply_settings", lambda settings: self.settings.append(settings))
+        mp.setattr(fa.agent, "run_helper", run_helper)
+        mp.setattr(fa.agent, "assert_exp", assert_exp)
+        mp.setattr(fa.agent, "redis_connect", lambda use_replica=False: "rdb")
+        mp.setattr(fa.agent, "get_smarthost_settings", get_smarthost)
+        mp.setattr(subprocess, "run", run)
+        mp.setattr(fcntl, "flock", flock)
+
+    def go(self, *args):
+        self.calls.clear()
+        self.settings.clear()
+        self.monkeypatch.setattr(sys, "argv", ["freshrss-apply-config", *args])
+        self.fa.main()
+
+    def helper_calls(self):
+        return [c[1] for c in self.calls if c[0] == "helper"]
+
+    def file(self, path):
+        return (self.root / path).read_text()
+
+    def dex(self):
+        return json.loads(self.file("dex/config.yaml"))
+
+    def dex_filter(self):
+        return self.dex()["connectors"][0]["config"]["userSearch"]["filter"]
+
+    def snapshot(self):
+        """Content, mode, inode and mtime of every file, but the lock the script reopens each run."""
+        state = {}
+        for path in sorted(self.root.rglob("*")):
+            if path.is_file() and path.name != "freshrss-apply-config.lock":
+                st = path.stat()
+                state[str(path.relative_to(self.root))] = (
+                    path.read_text(), st.st_mode, st.st_ino, st.st_mtime_ns)
+        return state
+
+
+@pytest.fixture
+def run(fa, monkeypatch, tmp_path, make_directory):
+    return Harness(fa, monkeypatch, tmp_path, make_directory)
