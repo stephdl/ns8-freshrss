@@ -34,7 +34,8 @@ the same host name, under `/dex`.
 
 Create the DNS record before you save with Let's Encrypt. A failed request is cached as
 `NXDOMAIN` by public resolvers for up to 30 minutes. Let's Encrypt also blocks a host name for
-an hour after 5 failed requests.
+an hour after 5 failed requests. When the certificate is refused, nothing is saved: the instance
+keeps its current host name and settings.
 
 Without Let's Encrypt, Traefik serves a self-signed certificate. FreshRSS then skips the
 certificate check when it talks to Dex, so the sign-in still works. The browser shows a

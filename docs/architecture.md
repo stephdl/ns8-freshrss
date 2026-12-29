@@ -124,7 +124,8 @@ through `apply-settings.php`: base URL, API, default user, email relay, user fla
 
 ## Let's Encrypt state
 
-`configure-module` saves `TRAEFIK_LETS_ENCRYPT` only after both routes got their certificate.
+`configure-module` sets the routes before it saves any setting: a refused certificate stops the
+save, and the instance keeps its host name and its routes.
 `get-configuration` reports Let's Encrypt as on only when the environment asks for it and both
 routes have it. A restore and a clone set it to off.
 

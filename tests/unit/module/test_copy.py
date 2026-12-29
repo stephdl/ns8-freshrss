@@ -154,3 +154,36 @@ def test_a_domain_that_goes_away_closes_the_access(script):
 def test_other_events_are_ignored(script, data, env):
     done = event(script, data, env, domains=[DOMAIN])
     assert (done.code, done.binds, done.helpers) == (0, [], [])
+
+
+REQUEST = {**COPY, "host": "new.example.org", "lets_encrypt": True}
+
+
+def save(script, monkeypatch, refused):
+    """Run the steps that set the routes and save the settings, in their order, up to the first failure."""
+    routes, saved = [], {}
+
+    def set_route(route):
+        if refused:
+            raise SystemExit(2)
+        routes.append(route)
+
+    monkeypatch.setattr(agent, "set_route", set_route, raising=False)
+    names = sorted(p.name for p in (ROOT / "imageroot/actions/configure-module").iterdir())
+    for name in names:
+        if name.endswith(("configure_traefik", "configure_environment_vars")):
+            done = script("actions/configure-module/" + name, REQUEST, {**SOURCE, "TCP_PORTS": "20005,20006"})
+            saved.update(done.env)
+            if done.code:
+                break
+    return routes, saved
+
+
+def test_a_refused_certificate_saves_nothing(script, monkeypatch):
+    assert save(script, monkeypatch, refused=True) == ([], {})
+
+
+def test_the_routes_use_the_new_host(script, monkeypatch):
+    routes, saved = save(script, monkeypatch, refused=False)
+    assert [r["host"] for r in routes] == ["new.example.org"] * 2
+    assert (saved["TRAEFIK_HOST"], saved["TRAEFIK_LETS_ENCRYPT"]) == ("new.example.org", True)

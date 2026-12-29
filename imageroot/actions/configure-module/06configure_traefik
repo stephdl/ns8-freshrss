@@ -10,6 +10,8 @@ import sys
 import json
 import agent
 
+# Runs before any setting is saved: a refused certificate stops the whole save
+
 data = json.load(sys.stdin)
 
 module_id = os.environ['MODULE_ID']
@@ -20,13 +22,13 @@ routes = [
     {
         'instance': module_id,
         'url': 'http://127.0.0.1:' + app_port,
-        'host': os.environ["TRAEFIK_HOST"],
+        'host': data["host"],
     },
     {
         # The Dex issuer is https://<host>/dex, Dex expects the prefix
         'instance': module_id + '-dex',
         'url': 'http://127.0.0.1:' + dex_port,
-        'host': os.environ["TRAEFIK_HOST"],
+        'host': data["host"],
         'path': '/dex',
         'strip_prefix': False,
     },
