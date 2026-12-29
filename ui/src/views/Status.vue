@@ -382,6 +382,9 @@ import {
 import RestartModuleModal from "@/components/RestartModuleModal.vue";
 import Restart20 from "@carbon/icons-vue/es/restart/20";
 
+// Started by a timer for a few seconds: stopped is their normal state
+const TIMER_SERVICES = ["freshrss-ldap-group"];
+
 export default {
   name: "Status",
   components: { RestartModuleModal },
@@ -464,7 +467,9 @@ export default {
       }
       // a cleanly stopped service is not failed, but it is not running either
       return this.status.services.filter(
-        (service) => service.failed || !service.active
+        (service) =>
+          service.failed ||
+          (!service.active && !TIMER_SERVICES.includes(service.name))
       );
     },
   },
