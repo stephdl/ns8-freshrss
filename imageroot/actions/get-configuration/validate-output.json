@@ -74,7 +74,7 @@
         },
         "has_route": {
             "type": "boolean",
-            "description": "False for a clone that still has the host name of its source"
+            "description": "False before the first configuration, and for a clone made by an older release"
         },
         "smarthost_enabled": {
             "type": "boolean",

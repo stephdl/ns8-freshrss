@@ -78,8 +78,8 @@ not go through Dex.
 ## Group refresh
 
 `freshrss-apply-config` writes the configuration and applies the groups. It runs from
-`configure-module`, from the update, from the `user-domain-changed` and `smarthost-changed`
-events, and from the timer. A lock keeps two runs apart.
+`configure-module`, from the update, from the events, and from the timer. A lock keeps two runs
+apart.
 
 1. It reads the members of the access group. On Active Directory, a matching rule in chain
    includes nested groups. On OpenLDAP, it reads `memberUid` of the `posixGroup`.
@@ -90,8 +90,14 @@ events, and from the timer. A lock keeps two runs apart.
    the PHP of the FreshRSS container.
 
 When the directory cannot be read, the last known access filter and administrators are kept.
-When the user domain no longer exists, Dex gets the filter that matches nobody and every user is
-disabled.
+When the user domain is not in the cluster, Dex gets a connector that reaches no directory and a
+filter that matches nobody, and every user is disabled.
+
+`freshrss-domain-changed` handles `user-domain-changed` and `service-ldap-changed`. An internal
+domain that comes back sends only the second one. The script binds the domain, because the core
+refuses to bind a missing one, waits for the LDAP proxy to give it a port, then runs
+`freshrss-apply-config`. It binds only when needed: a bind makes the account providers send
+`service-ldap-changed` again.
 
 FreshRSS needs a default user, which is its first administrator. The module sets it to the first
 member of the administrators group, or to the placeholder `_ns8_no_admin` when the group is
@@ -118,7 +124,8 @@ through `apply-settings.php`: base URL, API, default user, email relay, user fla
 
 ## Let's Encrypt state
 
-`configure-module` saves `TRAEFIK_LETS_ENCRYPT` only after both routes got their certificate.
+`configure-module` sets the routes before it saves any setting: a refused certificate stops the
+save, and the instance keeps its host name and its routes.
 `get-configuration` reports Let's Encrypt as on only when the environment asks for it and both
 routes have it. A restore and a clone set it to off.
 
@@ -134,8 +141,13 @@ the `freshrss-data` and `freshrss-extensions` volumes.
 - `restore-module/06copyenv` copies the settings and sets Let's Encrypt to off.
 - `restore-module/40restore_database` loads the dump into `mysql-data` with the MariaDB
   entrypoint. The restored passwords match `config.php` in `freshrss-data`.
-- `restore-module/50configure` runs `configure-module`. When the user domain is missing, it
-  stops there and the instance stays stopped.
+- `restore-module/50configure` and `clone-module/50configure` run `configure-module` with the
+  settings of the source. The request comes from `freshrss_copy.py`, always with Let's Encrypt
+  off.
+
+`configure-module` accepts the host and the user domain already saved, without a check: a copy
+may share the host of its source, and its domain may be missing. A new host used elsewhere, or a
+new domain that is not in the cluster, is refused.
 
 ## Actions
 
@@ -145,7 +157,7 @@ the `freshrss-data` and `freshrss-extensions` volumes.
 | `configure-module` | Validates, saves the environment, sets the routes, binds the user domain, writes the configuration, starts the services. |
 | `get-configuration` | Returns the settings, the user domains, the route state and the email relay state. |
 | `restore-module` | Restores the settings and the database, then configures. |
-| `clone-module` | Without replace: binds the user domain and leaves the clone without route. With replace: configures. |
+| `clone-module` | Configures with the settings of the source, for a clone and for a move. |
 | `destroy-module` | Releases the user domain. |
 
 `update-module.d/20restart` writes the configuration, restarts the services and applies the

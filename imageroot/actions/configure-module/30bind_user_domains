@@ -6,6 +6,13 @@
 #
 
 import os
+import sys
 import agent
+from agent.ldapproxy import Ldapproxy
 
-agent.bind_user_domains([os.environ["USER_DOMAIN"]], check=True)
+user_domain = os.environ["USER_DOMAIN"]
+if user_domain not in Ldapproxy().get_domains_list():
+    # The core refuses to bind it: freshrss-domain-changed does it when the domain comes back
+    print(agent.SD_WARNING + f"User domain {user_domain} not found, nobody can sign in until it comes back", file=sys.stderr)
+    sys.exit(0)
+agent.bind_user_domains([user_domain], check=True)

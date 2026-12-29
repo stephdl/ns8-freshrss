@@ -12,8 +12,7 @@ import pytest
 DENY_ALL = "(&(uid=*)(!(uid=*)))"
 READERS = "(&(objectClass=posixAccount)(|(uid=alice)(uid=bob)))"
 DENIED = f"(&(objectClass=posixAccount){DENY_ALL})"
-RESTART_DEX = ("systemctl", "--user", "-T", "try-restart", "dex-app.service")
-RESTART_APP = ("systemctl", "--user", "-T", "try-restart", "freshrss-app.service")
+RESTART = ("systemctl", "--user", "-T", "try-restart", "freshrss-app.service", "dex-app.service")
 
 
 # Directory down: keep the last access of the same group
@@ -247,12 +246,14 @@ def test_removed_domain_denies_all_in_the_dex_filter(run, capsys):
     run.domain_exists = False
     run.go()
     after = run.dex()
-    assert after["connectors"][0]["config"]["userSearch"]["filter"] == DENY_ALL
+    assert DENY_ALL in run.dex_filter()
+    # The old port may serve something else now: Dex must not send the bind password there
+    assert after["connectors"][0]["config"]["host"] == "cluster-localnode:1"
     # The rest of the file stays as it was
-    before["connectors"][0]["config"]["userSearch"]["filter"] = DENY_ALL
+    assert after.pop("connectors") != before.pop("connectors")
     assert after == before
     assert "not found, sign-in is disabled" in capsys.readouterr().err
-    assert run.helper_calls()[0] == RESTART_DEX
+    assert run.helper_calls()[0] == RESTART
 
 
 def test_removed_domain_disables_every_account(run):
@@ -287,12 +288,26 @@ def test_removed_domain_second_run_restarts_nothing(run):
     assert run.helper_calls() == []
 
 
-def test_removed_domain_without_a_dex_file(run):
+def test_restored_without_its_domain(run):
     run.domain_exists = False
     run.go()
-    assert not (run.root / "dex/config.yaml").exists()
+    # Dex needs a complete file to start
+    assert run.dex()["issuer"] == "https://rss.example.org/dex"
+    assert run.dex()["connectors"][0]["name"] == "example.org"
+    assert DENY_ALL in run.dex_filter()
     assert run.file("secrets/dex.env") == "DEX_CLIENT_SECRET=oidc-secret\nDEX_LDAP_BINDPW=\n"
     assert run.settings[0]["allowed"] == []
+
+
+def test_domain_that_comes_back_opens_the_access_again(run):
+    run.go()
+    before = run.dex()
+    run.domain_exists = False
+    run.go()
+    run.domain_exists = True
+    run.go()
+    assert run.dex() == before
+    assert run.settings[0]["allowed"] == ["alice", "bob", "carol"]
 
 
 def test_removed_domain_makes_no_directory_connection(run):
@@ -312,11 +327,11 @@ def test_no_app_writes_the_files_and_stops(run):
     assert not (run.root / "freshrss/admins").exists()
 
 
-def test_restarts_dex_then_freshrss_and_applies_the_settings(run):
+def test_restarts_the_pod_then_applies_the_settings(run):
     run.go()
-    assert run.helper_calls() == [RESTART_DEX, RESTART_APP]
+    assert run.helper_calls() == [RESTART]
     steps = [c[0] for c in run.calls if c[0] in ("helper", "is-active", "wait")]
-    assert steps == ["helper", "helper", "is-active", "wait"]
+    assert steps == ["helper", "is-active", "wait"]
     assert ("wait", "20005") in run.calls
     assert len(run.settings) == 1
 
@@ -327,7 +342,7 @@ def test_stopped_freshrss_gets_no_settings(run, capsys):
     assert not [c for c in run.calls if c[0] == "wait"]
     assert run.settings == []
     # The files are written and the restart is a try-restart: the stop stays
-    assert run.helper_calls() == [RESTART_DEX, RESTART_APP]
+    assert run.helper_calls() == [RESTART]
     assert "settings are applied at its next start" in capsys.readouterr().err
 
 

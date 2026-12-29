@@ -56,10 +56,6 @@
             "type": "integer",
             "description": "Minutes between two refreshes of the feeds",
             "enum": [15, 30, 60]
-        },
-        "replace": {
-            "type": "boolean",
-            "description": "Set by restore and move: the host name belongs to the instance being replaced"
         }
     }
 }
