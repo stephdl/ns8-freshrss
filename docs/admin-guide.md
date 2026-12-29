@@ -76,8 +76,10 @@ api-cli run module/freshrss1/get-configuration
 
 Validation errors:
 
-- `domain_already_used_in_traefik`: another route already uses this host name.
-- `user_domain_not_found`: the user domain does not exist on the cluster.
+- `domain_already_used_in_traefik`: another route already uses this new host name.
+- `user_domain_not_found`: this new user domain does not exist on the cluster.
+
+The host name and the user domain already saved in the instance are always accepted.
 
 ## Users and groups
 
@@ -98,7 +100,8 @@ group takes up to 5 minutes to apply.
   refresh. The open session and the mobile apps stop working. The account and its feeds are
   kept, and come back with the user.
 - When the user domain is removed from the cluster, nobody can sign in and every account is
-  disabled. The data stays.
+  disabled. The data and the settings stay. When the domain comes back, people sign in again
+  with nothing to do.
 - When the user domain cannot be reached, nothing changes. The last known members are kept,
   for access and for administrators.
 
@@ -149,24 +152,17 @@ The backup holds:
 
 The Dex sessions and signing keys are not saved. People sign in again after a restore.
 
-### Restore
+A restore, a clone and a move give an identical copy: same host name, settings and data. Only
+Let's Encrypt is turned off, because the DNS may still point to the old node. Turn it on again
+in Settings once the DNS points to the new one.
 
-A restore keeps the settings, with Let's Encrypt turned off. Turn it on again in Settings once
-the DNS points to the node.
+A user domain that is not in the cluster is kept too. Nobody can sign in until it comes back.
 
-When the user domain does not exist on the target cluster, the instance stays stopped. Choose a
-user domain in Settings to start it.
+A clone, or a restore next to a running original, shares the host name with it, and either one
+may answer. Remove one of them, or set a new host name on one of them in Settings.
 
 A restore that replaces the source instance removes it from the backup plans. Add the new
 instance to a backup plan.
-
-### Clone and move
-
-A clone keeps the host name of its source and has no web route, because a host name cannot be
-routed twice. Set a new host name in Settings. Let's Encrypt is off on the clone.
-
-A move is a clone that replaces the source. It keeps the host name and the settings, with Let's
-Encrypt turned off.
 
 ## Extensions
 

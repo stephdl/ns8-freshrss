@@ -29,7 +29,7 @@ json.dump({
     "admin_group": os.getenv("ADMIN_GROUP", ""),
     "api_enabled": os.getenv("FRESHRSS_API_ENABLED", "yes") == "yes",
     "refresh_minutes": int(os.getenv("FRESHRSS_REFRESH_MINUTES") or 30),
-    # A clone keeps the host name of its source but has no route yet
+    # A clone made by an older release has the host name of its source but no route
     "has_route": bool(route),
     "smarthost_enabled": agent.get_smarthost_settings(agent.redis_connect(use_replica=True))["enabled"],
 }, fp=sys.stdout)

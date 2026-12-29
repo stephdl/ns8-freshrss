@@ -246,9 +246,11 @@ def test_removed_domain_denies_all_in_the_dex_filter(run, capsys):
     run.domain_exists = False
     run.go()
     after = run.dex()
-    assert after["connectors"][0]["config"]["userSearch"]["filter"] == DENY_ALL
+    assert DENY_ALL in run.dex_filter()
+    # The old port may serve something else now: Dex must not send the bind password there
+    assert after["connectors"][0]["config"]["host"] == "cluster-localnode:1"
     # The rest of the file stays as it was
-    before["connectors"][0]["config"]["userSearch"]["filter"] = DENY_ALL
+    assert after.pop("connectors") != before.pop("connectors")
     assert after == before
     assert "not found, sign-in is disabled" in capsys.readouterr().err
     assert run.helper_calls()[0] == RESTART
@@ -286,12 +288,26 @@ def test_removed_domain_second_run_restarts_nothing(run):
     assert run.helper_calls() == []
 
 
-def test_removed_domain_without_a_dex_file(run):
+def test_restored_without_its_domain(run):
     run.domain_exists = False
     run.go()
-    assert not (run.root / "dex/config.yaml").exists()
+    # Dex needs a complete file to start
+    assert run.dex()["issuer"] == "https://rss.example.org/dex"
+    assert run.dex()["connectors"][0]["name"] == "example.org"
+    assert DENY_ALL in run.dex_filter()
     assert run.file("secrets/dex.env") == "DEX_CLIENT_SECRET=oidc-secret\nDEX_LDAP_BINDPW=\n"
     assert run.settings[0]["allowed"] == []
+
+
+def test_domain_that_comes_back_opens_the_access_again(run):
+    run.go()
+    before = run.dex()
+    run.domain_exists = False
+    run.go()
+    run.domain_exists = True
+    run.go()
+    assert run.dex() == before
+    assert run.settings[0]["allowed"] == ["alice", "bob", "carol"]
 
 
 def test_removed_domain_makes_no_directory_connection(run):

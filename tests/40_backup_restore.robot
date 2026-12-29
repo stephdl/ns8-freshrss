@@ -7,6 +7,12 @@ The restore has run
     # Without it the checks below would pass against the old instance
     Should Be True    ${restored}    the restore did not complete
 
+Remove the clone
+    [Arguments]    ${id}
+    Execute Command    redis-cli hset module/${module_id}/environment TRAEFIK_LETS_ENCRYPT False
+    ${rc} =    Execute Command    remove-module --no-preserve ${id}    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+
 *** Test Cases ***
 Record the instance before the backup
     Configure freshrss    access_group=g1
@@ -118,6 +124,26 @@ Restore the snapshot taken while freshrss was stopped
     ${feeds} =    Feed count    u1
     Should Be Equal As Integers    ${feeds}    ${feeds_before}
     Sign in should give    u1    admin
+
+Check a clone is an identical copy without Let's Encrypt
+    [Setup]    The restore has run
+    # Only the flag: a real certificate needs a public name
+    Execute Command    redis-cli hset module/${module_id}/environment TRAEFIK_LETS_ENCRYPT True
+    ${source} =    Get configuration
+    ${clone} =    Run task    cluster/clone-module    {"module":"${module_id}","node":${module_node},"replace":false}
+    ${config} =    Run task    module/${clone}[module_id]/get-configuration    {}
+    Should Be True    ${config}[has_route]
+    FOR    ${key}    IN    host    user_domain    access_group    admin_group    api_enabled    refresh_minutes
+        Should Be Equal    ${config}[${key}]    ${source}[${key}]    ${key}
+    END
+    ${flag} =    Execute Command    redis-cli hget module/${clone}[module_id]/environment TRAEFIK_LETS_ENCRYPT
+    Should Be Equal    ${flag}    False
+    FOR    ${id}    IN    ${module_id}    ${clone}[module_id]
+        ${rc} =    Execute Command    runagent -m ${id} systemctl --user is-active freshrss-app.service dex-app.service mariadb-app.service
+        ...    return_rc=True    return_stdout=False
+        Should Be Equal As Integers    ${rc}    0    ${id} must run
+    END
+    [Teardown]    Remove the clone    ${clone}[module_id]
 
 Remove the test backup
     Run task    cluster/remove-backup    {"id":${backup_id}}

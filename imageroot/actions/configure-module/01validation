@@ -23,13 +23,15 @@ def fail(field, value, error):
     sys.exit(3)
 
 
-# A host already routed to this instance is not a conflict. A clone keeps
-# the host of its source but has no route, so the check applies to it.
+# The saved host is accepted without a check: a clone, a moved or a restored instance
+# has no route yet, while its source keeps one on the same host.
 host = data["host"]
-if (not data.get("replace")
-        and agent.get_route(module_id).get('host') != host
-        and agent.http_route_in_use(domain=host)):
+if (host != os.getenv("TRAEFIK_HOST")
+        and agent.http_route_in_use(domain=host)
+        and agent.get_route(module_id).get('host') != host):
     fail("host", host, "domain_already_used_in_traefik")
 
-if data["user_domain"] not in Ldapproxy().get_domains_list():
-    fail("user_domain", data["user_domain"], "user_domain_not_found")
+# The saved domain is accepted even when it is not in the cluster: it may come back
+user_domain = data["user_domain"]
+if user_domain != os.getenv("USER_DOMAIN") and user_domain not in Ldapproxy().get_domains_list():
+    fail("user_domain", user_domain, "user_domain_not_found")

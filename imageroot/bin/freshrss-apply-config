@@ -29,6 +29,10 @@ from ldap3.utils.conv import escape_filter_chars
 # directory problem never opens access to the whole domain.
 DENY_ALL = "(&(uid=*)(!(uid=*)))"
 
+# Dex does not start without a connector. This one stands for a user domain that
+# is not in the cluster: nothing listens on its port.
+NO_DIRECTORY = {"schema": "rfc2307", "base_dn": "dc=invalid", "port": "1", "bind_dn": ""}
+
 # Keep this connector id: Dex puts it in the subject claim
 CONNECTOR_ID = "ldap"
 
@@ -139,7 +143,7 @@ def access_clause(domain, members):
 def dex_config(env, domain_name, domain, clause):
     host = env["TRAEFIK_HOST"]
     user_class, login_attr = user_classes(domain)
-    hidden = Ldapproxy().get_ldap_users_search_filter_clause(domain_name)
+    hidden = "" if domain is NO_DIRECTORY else Ldapproxy().get_ldap_users_search_filter_clause(domain_name)
     user_search = {
         "baseDN": domain["base_dn"],
         "filter": f"(&{user_class}{hidden}{clause})",
@@ -330,16 +334,9 @@ def main():
         dex_changed = write_file(dex_path, json.dumps(dex_config(env, domain_name, domain, clause), indent=2) + "\n")
         bindpw = domain["bind_password"]
     else:
-        # The domain was removed: nobody can sign in, data stays untouched
+        # Removed, or not here yet after a restore: nobody can sign in, data stays untouched
         print(agent.SD_WARNING + f"User domain {domain_name} not found, sign-in is disabled", file=sys.stderr)
-        dex_changed = False
-        try:
-            with open(dex_path) as fp:
-                cfg = json.load(fp)
-            cfg["connectors"][0]["config"]["userSearch"]["filter"] = DENY_ALL
-            dex_changed = write_file(dex_path, json.dumps(cfg, indent=2) + "\n")
-        except (FileNotFoundError, KeyError, IndexError, ValueError):
-            pass
+        dex_changed = write_file(dex_path, json.dumps(dex_config(env, domain_name, NO_DIRECTORY, DENY_ALL), indent=2) + "\n")
         bindpw = read_envfile("secrets/dex.env").get("DEX_LDAP_BINDPW", "")
         # Disable every user too: the mobile apps do not go through Dex
         allowed = []
