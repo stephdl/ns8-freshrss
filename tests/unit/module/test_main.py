@@ -12,8 +12,7 @@ import pytest
 DENY_ALL = "(&(uid=*)(!(uid=*)))"
 READERS = "(&(objectClass=posixAccount)(|(uid=alice)(uid=bob)))"
 DENIED = f"(&(objectClass=posixAccount){DENY_ALL})"
-RESTART_DEX = ("systemctl", "--user", "-T", "try-restart", "dex-app.service")
-RESTART_APP = ("systemctl", "--user", "-T", "try-restart", "freshrss-app.service")
+RESTART = ("systemctl", "--user", "-T", "try-restart", "freshrss-app.service", "dex-app.service")
 
 
 # Directory down: keep the last access of the same group
@@ -252,7 +251,7 @@ def test_removed_domain_denies_all_in_the_dex_filter(run, capsys):
     before["connectors"][0]["config"]["userSearch"]["filter"] = DENY_ALL
     assert after == before
     assert "not found, sign-in is disabled" in capsys.readouterr().err
-    assert run.helper_calls()[0] == RESTART_DEX
+    assert run.helper_calls()[0] == RESTART
 
 
 def test_removed_domain_disables_every_account(run):
@@ -312,11 +311,11 @@ def test_no_app_writes_the_files_and_stops(run):
     assert not (run.root / "freshrss/admins").exists()
 
 
-def test_restarts_dex_then_freshrss_and_applies_the_settings(run):
+def test_restarts_the_pod_then_applies_the_settings(run):
     run.go()
-    assert run.helper_calls() == [RESTART_DEX, RESTART_APP]
+    assert run.helper_calls() == [RESTART]
     steps = [c[0] for c in run.calls if c[0] in ("helper", "is-active", "wait")]
-    assert steps == ["helper", "helper", "is-active", "wait"]
+    assert steps == ["helper", "is-active", "wait"]
     assert ("wait", "20005") in run.calls
     assert len(run.settings) == 1
 
@@ -327,7 +326,7 @@ def test_stopped_freshrss_gets_no_settings(run, capsys):
     assert not [c for c in run.calls if c[0] == "wait"]
     assert run.settings == []
     # The files are written and the restart is a try-restart: the stop stays
-    assert run.helper_calls() == [RESTART_DEX, RESTART_APP]
+    assert run.helper_calls() == [RESTART]
     assert "settings are applied at its next start" in capsys.readouterr().err
 
 

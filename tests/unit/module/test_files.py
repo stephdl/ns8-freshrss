@@ -15,8 +15,7 @@ from conftest import BASE, BIND_DN
 
 ENV = {"TRAEFIK_HOST": "rss.example.org", "TRAEFIK_LETS_ENCRYPT": "True"}
 OIDC = {"OIDC_CLIENT_SECRET": "oidc-secret", "OIDC_CLIENT_CRYPTO_KEY": "crypto-key"}
-RESTART_DEX = ("systemctl", "--user", "-T", "try-restart", "dex-app.service")
-RESTART_APP = ("systemctl", "--user", "-T", "try-restart", "freshrss-app.service")
+RESTART = ("systemctl", "--user", "-T", "try-restart", "freshrss-app.service", "dex-app.service")
 
 
 def domain(schema="rfc2307"):
@@ -282,54 +281,54 @@ def test_second_run_on_ad_changes_no_file(run):
     assert run.helper_calls() == []
 
 
-def test_first_run_restarts_both(run):
+def test_first_run_restarts_the_pod(run):
     run.go()
-    assert run.helper_calls() == [RESTART_DEX, RESTART_APP]
+    assert run.helper_calls() == [RESTART]
 
 
-def test_changed_access_group_restarts_dex_only(run):
+def test_changed_access_group_restarts_the_pod(run):
     run.set_env(ACCESS_GROUP="readers")
     run.go()
     run.groups["readers"]["members"] = ["alice", "bob", "carol"]
     run.go()
-    assert run.helper_calls() == [RESTART_DEX]
+    assert run.helper_calls() == [RESTART]
 
 
-def test_changed_bind_password_restarts_dex_only(run):
+def test_changed_bind_password_restarts_the_pod(run):
     run.go()
     run.monkeypatch.setattr(run, "domain", lambda: dict(domain(), bind_password="new-password"))
     run.go()
     assert run.file("secrets/dex.env").endswith("DEX_LDAP_BINDPW=new-password\n")
-    assert run.helper_calls() == [RESTART_DEX]
+    assert run.helper_calls() == [RESTART]
 
 
-def test_changed_refresh_restarts_freshrss_only(run):
+def test_changed_refresh_restarts_the_pod(run):
     run.go()
     run.set_env(FRESHRSS_REFRESH_MINUTES="10")
     run.go()
-    assert run.helper_calls() == [RESTART_APP]
+    assert run.helper_calls() == [RESTART]
 
 
-def test_changed_lets_encrypt_restarts_freshrss_only(run):
+def test_changed_lets_encrypt_restarts_the_pod(run):
     run.go()
     run.set_env(TRAEFIK_LETS_ENCRYPT="False")
     run.go()
     assert "OIDCSSLValidateServer Off" in run.file("freshrss/ns8.conf")
-    assert run.helper_calls() == [RESTART_APP]
+    assert run.helper_calls() == [RESTART]
 
 
-def test_changed_host_restarts_both(run):
+def test_changed_host_restarts_the_pod(run):
     run.go()
     run.set_env(TRAEFIK_HOST="news.example.org")
     run.go()
-    assert run.helper_calls() == [RESTART_DEX, RESTART_APP]
+    assert run.helper_calls() == [RESTART]
 
 
-def test_changed_oidc_secret_restarts_both(run):
+def test_changed_oidc_secret_restarts_the_pod(run):
     run.go()
     (run.root / "secrets/oidc.env").write_text("OIDC_CLIENT_SECRET=other\nOIDC_CLIENT_CRYPTO_KEY=crypto-key\n")
     run.go()
-    assert run.helper_calls() == [RESTART_DEX, RESTART_APP]
+    assert run.helper_calls() == [RESTART]
 
 
 def test_no_app_changes_the_files_without_restart(run):

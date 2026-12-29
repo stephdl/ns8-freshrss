@@ -353,11 +353,10 @@ def main():
     if no_app:
         return
 
-    # try-restart: the services may be stopped on purpose
-    if dex_changed:
-        agent.run_helper("systemctl", "--user", "-T", "try-restart", "dex-app.service").check_returncode()
-    if app_changed:
-        agent.run_helper("systemctl", "--user", "-T", "try-restart", "freshrss-app.service").check_returncode()
+    if dex_changed or app_changed:
+        # Either one restarts the whole pod, and systemctl waits only for the first name: FreshRSS,
+        # the last one up. try-restart: the services may be stopped on purpose
+        agent.run_helper("systemctl", "--user", "-T", "try-restart", "freshrss-app.service", "dex-app.service").check_returncode()
 
     if subprocess.run(["systemctl", "--user", "-q", "is-active", "freshrss-app.service"]).returncode != 0:
         print("freshrss-app.service is not running, settings are applied at its next start", file=sys.stderr)
