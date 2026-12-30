@@ -365,6 +365,7 @@
       :visible="isShownRestartModuleModal"
       :node="status.node"
       @hide="isShownRestartModuleModal = false"
+      @restarted="reloadStatus"
     />
   </cv-grid>
 </template>
@@ -417,6 +418,7 @@ export default {
       backups: [],
       Restart20,
       isShownRestartModuleModal: false,
+      isRestarted: false,
       imagesTablePage: [],
       imagesTableColumns: ["name", "size", "created"],
       volumesTablePage: [],
@@ -466,10 +468,13 @@ export default {
         return [];
       }
       // a cleanly stopped service is not failed, but it is not running either
+      // right after a restart the services are still starting, so only failures count
       return this.status.services.filter(
         (service) =>
           service.failed ||
-          (!service.active && !TIMER_SERVICES.includes(service.name))
+          (!this.isRestarted &&
+            !service.active &&
+            !TIMER_SERVICES.includes(service.name))
       );
     },
   },
@@ -498,6 +503,10 @@ export default {
     this.listBackupRepositories();
   },
   methods: {
+    reloadStatus() {
+      this.isRestarted = true;
+      this.getStatus();
+    },
     goToWebapp() {
       window.open(`https://${this.host}`, "_blank");
     },
