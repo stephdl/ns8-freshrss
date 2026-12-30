@@ -1,5 +1,7 @@
 # Architecture
 
+**English** · [Français](fr/architecture.md) · [Español](es/architecture.md) · [Italiano](it/architecture.md) · [Deutsch](de/architecture.md)
+
 This page is for developers and for administrators who debug the module.
 
 ## Network
@@ -167,6 +169,6 @@ settings again.
 
 The images are pinned in [build-images.sh](../build-images.sh) and updated by Renovate:
 
-- FreshRSS `1.31.0`
+- FreshRSS `1.31.1`
 - MariaDB `12.3.4`
 - Dex `v2.46.1`
