@@ -1,5 +1,7 @@
 # ns8-freshrss
 
+**English** · [Français](README.fr.md) · [Español](README.es.md) · [Italiano](README.it.md) · [Deutsch](README.de.md)
+
 [FreshRSS](https://freshrss.org) for [NethServer 8](https://github.com/NethServer/ns8-core).
 FreshRSS is a self-hosted RSS and Atom feed reader. Mobile and desktop apps connect through the
 Google Reader and Fever APIs.
@@ -84,6 +86,8 @@ the versions of the NS8 core, and CI runs them before it builds the images:
 tests/unit/run.sh
 ```
 
-## UI translation
+## Translations
 
-Translated with [Weblate](https://hosted.weblate.org/projects/ns8/).
+The UI is translated into English, French, Italian, German, Spanish, Portuguese and Basque, in
+`ui/public/i18n/<lang>/translation.json`. This README and the pages of `docs/` are translated
+into French, Spanish, Italian and German, in `README.<lang>.md` and `docs/<lang>/`.
